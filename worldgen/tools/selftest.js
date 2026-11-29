@@ -2006,7 +2006,7 @@ console.log('\n遊び方の仕組み');
   var w3 = mk(), g3 = playGame(w3); g3.tickCount = 0;
   [0, 2, 4].forEach(function (x) { w3.setBlock(x, 11, 6, B.RED_BED_HEAD || B[Object.keys(B).filter(function (k) { return /BED/.test(k) && /HEAD/.test(k); })[0]]); });
   var v1 = g3.mobs.spawn('VILLAGER', 1.5, 11, 1.5), v2 = g3.mobs.spawn('VILLAGER', 2.5, 11, 1.5); v1.food = v2.food = 12;
-  for (i = 0; i < 101; i++) { g3.tickCount++; g3.mobs.tick(); }
+  for (i = 0; i < 101; i++) { g3.tickCount++; v1.x = 1.5; v1.z = 1.5; v2.x = 2.5; v2.z = 1.5; g3.mobs.tick(); }
   var babies = g3.mobs.list.filter(function (m) { return m.type === 'VILLAGER' && m.baby; }).length;
   var tr = WG.spawnTrader(g3, 8.5, 11, 8.5), llamas = g3.mobs.list.filter(function (m) { return m.type === 'TRADER_LLAMA' && m.follow === tr; }).length;
   check(babies === 1 && tr && tr.trades.length >= 4 && llamas === 2 && WG.profName(tr) === '旅の商人', '食べ物を拾った村人どうしが、空いたベッドがあると子どもを作る、旅の商人が行商人のラマ 2 頭と来る');

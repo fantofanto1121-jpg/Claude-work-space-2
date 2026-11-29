@@ -107,9 +107,101 @@
       for (var i = 0; i < 64; i++) if (rows[i >> 3][i & 7] === '#') px[i * 4 + 3] = 255;
       crackTiles.push(rgbaTile(px));
     });
+    makeAnimations(put);
     return tileTable;
   }
   var itemTiles = {}, crackTiles = [], extraTiles = {};
+
+  // ---- 動く見た目：16 コマを続けて並べ、描くときに時刻でコマを選ぶ（js の頂点の第 4 の値に種類を入れる） ----
+  // 種類：1 炎（速い）、2 水（ゆっくり）、3 溶岩（とてもゆっくり）、4 ネザーポータル（渦）、5 マグマ（脈打つ）
+  var ANIM_REMAP = {};   // もとの見た目の番号 → [最初のコマの番号, 種類]
+  WG.ANIM_REMAP = ANIM_REMAP;
+  function makeAnimations(put) {
+    var F = 16, TAU = Math.PI * 2;
+    function rgbOf(id, face) { var px = WG.skinTexture(id, face); if (!px) return null; var o = new Uint8Array(1024); for (var i = 0; i < 256; i++) { o[i * 4] = px[i * 3]; o[i * 4 + 1] = px[i * 3 + 1]; o[i * 4 + 2] = px[i * 3 + 2]; o[i * 4 + 3] = 255; } return o; }
+    function sample(src, x, y) { x = ((Math.round(x) % 16) + 16) % 16; y = ((Math.round(y) % 16) + 16) % 16; return (y * 16 + x) * 4; }
+    function register(tiles, frames, code, tag) {
+      var first = -1;
+      frames.forEach(function (fr, i) { var t = put(fr, 4, 'anim:' + tag + ':' + i); if (i === 0) first = t; });
+      tiles.forEach(function (t) { if (t != null) ANIM_REMAP[t] = [first, code]; });
+    }
+    function tilesOf(key) { var id = WG.B[key]; if (id == null) return []; return ['top', 'side', 'bottom'].map(function (f) { return tileTable[id * 3 + FACE_IX[f]]; }); }
+    // 炎：下から熱が上がって冷えていく（よくある炎の作り方）。ふつうの火は赤から黄、魂の火は青から白
+    function fireFrames(pal, seed) {
+      var W = 16, H = 22, heat = new Float32Array(W * H), rnd = (function (s0) { var s1 = s0; return function () { s1 = (s1 * 16807) % 2147483647; return s1 / 2147483647; }; })(seed), out = [];
+      function step() {
+        for (var x = 0; x < W; x++) heat[(H - 1) * W + x] = 26 + rnd() * 10 - (rnd() < 0.22 ? 18 : 0);
+        for (var y = 0; y < H - 1; y++) for (x = 0; x < W; x++) {
+          var src = (y + 1) * W + x, dx = Math.round(rnd() * 2 - 1);
+          var v = heat[src] - rnd() * 4.6;
+          heat[y * W + ((x + dx + W) % W)] = Math.max(0, (v + heat[(y + 1) * W + ((x + 1) % W)] * 0.12) / 1.12);
+        }
+      }
+      for (var w = 0; w < 80; w++) step();
+      for (var f = 0; f < F; f++) {
+        step(); step();
+        var o = new Uint8Array(1024);
+        for (var y = 0; y < 16; y++) for (var x = 0; x < 16; x++) {
+          var hv = heat[(y + H - 16) * W + x] / 36, p = (y * 16 + x) * 4;
+          if (hv < 0.2 || (y < 3 && hv < 0.35)) continue;
+          var c = hv > 0.82 ? pal[3] : hv > 0.6 ? pal[2] : hv > 0.4 ? pal[1] : pal[0];
+          o[p] = c[0]; o[p + 1] = c[1]; o[p + 2] = c[2]; o[p + 3] = 255;
+        }
+        out.push(o);
+      }
+      return out;
+    }
+    if (WG.B.FIRE != null) register([tileTable[WG.B.FIRE * 3 + FACE_IX.side]], fireFrames([[150, 32, 10], [222, 92, 20], [248, 168, 44], [255, 236, 150]], 11), 1, 'fire');
+    if (WG.B.SOUL_FIRE != null) register([tileTable[WG.B.SOUL_FIRE * 3 + FACE_IX.side]], fireFrames([[20, 60, 120], [40, 150, 190], [90, 220, 230], [220, 252, 255]], 23), 1, 'soulfire');
+    // 水と溶岩：ゆらぐように流れる（16 コマでもとに戻る）
+    function flowFrames(base, amp, bright) {
+      var out = [];
+      for (var f = 0; f < F; f++) {
+        var o = new Uint8Array(1024), ph = f / F * TAU;
+        for (var y = 0; y < 16; y++) for (var x = 0; x < 16; x++) {
+          var sx = x + Math.sin((y / 16) * TAU + ph) * amp, sy = y + Math.cos((x / 16) * TAU + ph) * amp + f;
+          var q = sample(base, sx, sy), p = (y * 16 + x) * 4, k = 1 + bright * Math.sin(((x + y) / 16) * TAU + ph);
+          o[p] = Math.min(255, base[q] * k); o[p + 1] = Math.min(255, base[q + 1] * k); o[p + 2] = Math.min(255, base[q + 2] * k); o[p + 3] = 255;
+        }
+        out.push(o);
+      }
+      return out;
+    }
+    var wt = WG.B.WATER != null && rgbOf(WG.B.WATER, 'top');
+    if (wt) register(tilesOf('WATER'), flowFrames(wt, 1.2, 0.04), 2, 'water');
+    var lv = WG.B.LAVA != null && rgbOf(WG.B.LAVA, 'top');
+    if (lv) register(tilesOf('LAVA'), flowFrames(lv, 1.5, 0.12), 3, 'lava');
+    // ネザーポータル：中心のまわりを回る渦
+    var pt = WG.B.NETHER_PORTAL != null && (WG.skinCutout(WG.B.NETHER_PORTAL) || rgbOf(WG.B.NETHER_PORTAL, 'side'));
+    if (pt) {
+      var pf = [];
+      for (var f = 0; f < F; f++) {
+        var o = new Uint8Array(1024), ph = f / F * TAU;
+        for (var y = 0; y < 16; y++) for (var x = 0; x < 16; x++) {
+          var dx = x - 7.5, dy = y - 7.5, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx) + ph + r * 0.12;
+          var q = sample(pt, 7.5 + Math.cos(a) * r, 7.5 + Math.sin(a) * r), p = (y * 16 + x) * 4, k = 1 + 0.12 * Math.sin(r * 0.8 - ph * 2);
+          o[p] = Math.min(255, pt[q] * k); o[p + 1] = Math.min(255, pt[q + 1] * k); o[p + 2] = Math.min(255, pt[q + 2] * k); o[p + 3] = pt.length === 1024 ? pt[q + 3] : 255;
+        }
+        pf.push(o);
+      }
+      register([tileTable[WG.B.NETHER_PORTAL * 3 + FACE_IX.side], tileTable[WG.B.NETHER_PORTAL * 3 + FACE_IX.top]], pf, 4, 'portal');
+    }
+    // マグマ：明るいひびが脈打つ
+    ['MAGMA', 'MAGMA_BLOCK'].forEach(function (key) {
+      var id = WG.B[key], mg = id != null && rgbOf(id, 'side');
+      if (!mg) return;
+      var mf = [];
+      for (var f = 0; f < F; f++) {
+        var o = new Uint8Array(1024), ph = f / F * TAU;
+        for (var q = 0; q < 256; q++) {
+          var l = mg[q * 4] * 0.5 + mg[q * 4 + 1] * 0.4, hot = l > 110, k = hot ? 0.78 + 0.32 * (0.5 + 0.5 * Math.sin(ph + (q % 16) * 0.5 + (q >> 4) * 0.3)) : 1;
+          o[q * 4] = Math.min(255, mg[q * 4] * k); o[q * 4 + 1] = Math.min(255, mg[q * 4 + 1] * k); o[q * 4 + 2] = Math.min(255, mg[q * 4 + 2] * k); o[q * 4 + 3] = 255;
+        }
+        mf.push(o);
+      }
+      register(tilesOf(key), mf, 5, key);
+    });
+  }
   var CRACKS = [
     ['........', '........', '...#....', '....#...', '...##...', '........', '........', '........'],
     ['........', '..#.....', '...#..#.', '....##..', '...##...', '..#..#..', '........', '........'],
@@ -167,7 +259,9 @@
   Buf.prototype.vert = function (x, y, z, r, g, b, a, tu, tv, tile) {
     if (this.nv >= this.cap) this.grow(this.cap * 2);
     var o = this.nv * 4;
-    this.pos[o] = x; this.pos[o + 1] = y; this.pos[o + 2] = z; this.pos[o + 3] = this.curR;   // 見た目の回し方（0〜7）
+    var an = ANIM_REMAP[tile];
+    if (an) tile = an[0];
+    this.pos[o] = x; this.pos[o + 1] = y; this.pos[o + 2] = z; this.pos[o + 3] = this.curR + (an ? an[1] * 8 : 0);   // 見た目の回し方（0〜7）と動く見た目の種類（× 8）
     this.col[o] = r; this.col[o + 1] = g; this.col[o + 2] = b; this.col[o + 3] = a;
     this.uv[o] = tu; this.uv[o + 1] = tv; this.uv[o + 2] = tile & 255; this.uv[o + 3] = tile >> 8;
     // 光の段階（空の光 × 17、ブロックの光 × 17）。明るさは描くときに時刻に合わせて決める。
@@ -358,6 +452,7 @@
                 var fc3 = D.face, or3 = WG.ORIENT[id];
                 if (or3) { var ov = ORV[or3]; fc3 = D.n[0] === ov[0] && D.n[1] === ov[1] && D.n[2] === ov[2] ? 'top' : D.n[0] === -ov[0] && D.n[1] === -ov[1] && D.n[2] === -ov[2] ? 'bottom' : 'side'; }
                 var mid3 = boxes[bq][6] || id, em3 = boxes[bq][7] ? 255 : 0;
+                if ((mid3 === B.FIRE || mid3 === B.SOUL_FIRE) && D.n[1] !== 0) continue;   // 焚き火の炎は横の面だけ（上に平らな板が浮かないように）
                 var st3 = TT[mid3 * 3 + FACE_IX[fc3]], sd3 = D.n[1] === 0, sf3 = 0.5 * jit, sc3 = faceBase(mid3, fc3, bio);
                 op.curN = em3 ? 0 : d + 1;
                 if (em3) L = noLight();
@@ -561,7 +656,7 @@
     'uniform mat4 uVP; uniform vec3 uOrigin; uniform vec3 uEye; uniform float uScale;',
     'uniform float uSkyDark; uniform vec3 uSkyTint; uniform float uAmbK;',
     'uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uTime; uniform float uWind; uniform mat4 uLightVP;',
-    'varying vec4 vCol; varying vec2 vUV; varying float vTile; varying float vBig; varying float vRot;',
+    'varying vec4 vCol; varying vec2 vUV; varying float vTile; varying float vBig; varying float vRot; varying float vAnim;',
     'varying vec3 vRel; varying vec2 vWxz; varying vec3 vLs; varying vec3 vLsun; varying vec3 vLb; varying float vEm; varying vec4 vSP; varying float vCode; varying float vSky;',
     // 明るさの曲線（Minecraft の曲線と、明るさ設定「中」の補正）
     'float curve(float l){ float f = clamp(l / 15.0, 0.0, 1.0); float b = f / (4.0 - 3.0 * f); float g = 1.0 - pow(1.0 - b, 4.0); return b + (g - b) * 0.5; }',
@@ -571,7 +666,7 @@
     'float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; } return s; }',
     'void main(){ vec3 p = aPos.xyz / 16.0 * uScale + uOrigin; vCol = aCol; vUV = aUV.xy / 16.0;',
     // 128 以上の上位バイトは 16×16 のアイコン（番号は小さくしてから渡す：mediump でも正確なように）
-    '  vBig = step(127.5, aUV.w); vTile = aUV.z + (aUV.w - vBig * 128.0) * 256.0; vRot = aPos.w;',
+    '  vBig = step(127.5, aUV.w); vTile = aUV.z + (aUV.w - vBig * 128.0) * 256.0; vRot = mod(aPos.w, 8.0); vAnim = floor(aPos.w / 8.0 + 0.01);',
     '  float code = aLt.z; vCode = code; float sw = aLt.w / 255.0;',
     // 風：草花の上の端と葉が、場所ごとにずれた波で揺れる
     '  if (sw > 0.0) { float ph = uTime * 1.7 + p.x * 0.63 + p.z * 0.41; p.x += (sin(ph) + 0.45 * sin(ph * 2.3 + p.y * 1.7)) * 0.055 * sw * uWind; p.z += (cos(ph * 0.83 + p.x * 0.27) + 0.35 * sin(ph * 1.9)) * 0.04 * sw * uWind; }',
@@ -618,7 +713,7 @@
     '  return c; }'
   ].join('\n');
   var FS = PREC + [
-    'varying vec4 vCol; varying vec2 vUV; varying float vTile; varying float vBig; varying float vRot;',
+    'varying vec4 vCol; varying vec2 vUV; varying float vTile; varying float vBig; varying float vRot; varying float vAnim;',
     'varying vec3 vRel; varying vec2 vWxz; varying vec3 vLs; varying vec3 vLsun; varying vec3 vLb; varying float vEm; varying vec4 vSP; varying float vCode; varying float vSky;',
     'uniform sampler2D uAtlas; uniform sampler2D uShadow; uniform float uShadowOn; uniform float uShadowTx; uniform float uSunShadeK;',
     'uniform vec3 uFog; uniform vec2 uFogR; uniform float uFogSky; uniform float uHaze; uniform float uAlpha; uniform float uAmb; uniform float uTimeF; uniform float uWaterPass; uniform float uDebug;',
@@ -631,7 +726,9 @@
     '  vec2 e = abs(s.xy - 0.5) * 2.0;',
     '  return mix(sum / 9.0, 1.0, smoothstep(0.82, 0.98, max(e.x, e.y))); }',
     'void main(){',
-    '  float t = floor(vTile + 0.5), sz = 16.0; vec2 org = vec2(mod(t, 32.0), floor(t / 32.0)) * 16.0;',
+    '  float t = floor(vTile + 0.5), sz = 16.0;',
+    '  if (vAnim > 0.5) { float fps = vAnim < 1.5 ? 15.0 : vAnim < 2.5 ? 6.0 : vAnim < 3.5 ? 3.5 : vAnim < 4.5 ? 8.0 : 3.0; t += mod(floor(uTimeF * fps), 16.0); }',
+    '  vec2 org = vec2(mod(t, 32.0), floor(t / 32.0)) * 16.0;',
     '  vec2 q = vUV; float rr = floor(vRot + 0.5);',
     '  if (rr > 3.5) { q.x = 1.0 - q.x; rr -= 4.0; }',
     '  if (rr > 0.5 && rr < 1.5) q = vec2(q.y, 1.0 - q.x); else if (rr > 1.5 && rr < 2.5) q = 1.0 - q; else if (rr > 2.5) q = vec2(1.0 - q.y, q.x);',
@@ -1181,6 +1278,58 @@
       c[k] += step[k]; tMax[k] += tDel[k];
     }
     return null;
+  };
+
+  // ---- ブロックのアイコン：本物の形（階段・ハーフ・ろうそく・鐘など）を、斜め上から見た立体で描く ----
+  // 上の面が明るく、左の面は少し暗く、右の面はもっと暗い（インベントリでよく見る見え方）。作った絵は覚えておく
+  var ICON = null;
+  function iconGL() {
+    if (ICON !== null) return ICON;
+    ICON = false;
+    if (typeof document === 'undefined') return ICON;
+    var cv = document.createElement('canvas'); cv.width = cv.height = 96;
+    var gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true, antialias: false });
+    if (!gl || !gl.getExtension('OES_element_index_uint')) return ICON;
+    var vs = 'attribute vec4 aPos; attribute vec4 aCol; attribute vec4 aUV; attribute vec4 aLt; uniform mat4 uVP; varying vec4 vCol; varying vec2 vUV; varying float vTile; varying float vCode;\n' +
+      'void main(){ vCol = aCol; vUV = aUV.xy / 16.0; float big = step(127.5, aUV.w); vTile = aUV.z + (aUV.w - big * 128.0) * 256.0; vCode = aLt.z; gl_Position = uVP * vec4(aPos.xyz / 16.0, 1.0); }';
+    var fs = 'precision mediump float; varying vec4 vCol; varying vec2 vUV; varying float vTile; varying float vCode; uniform sampler2D uAtlas;\n' +
+      'void main(){ float t = floor(vTile + 0.5), sz = 16.0; vec2 org = vec2(mod(t, 32.0), floor(t / 32.0)) * 16.0;\n' +
+      '  vec2 uv = (org + clamp(vUV, 0.5 / sz, 1.0 - 0.5 / sz) * sz) / vec2(512.0, 1024.0); vec4 tx = texture2D(uAtlas, uv); if (tx.a < 0.5) discard;\n' +
+      '  float k = 1.0; if (vCode > 2.5 && vCode < 3.5) k = 1.0; else if (vCode > 4.5 && vCode < 5.5) k = 0.8; else if (vCode > 0.5 && vCode < 1.5) k = 0.6; else if (vCode > 6.5 && vCode < 7.5) k = 0.95; else if (vCode > 0.5) k = 0.5;\n' +
+      '  gl_FragColor = vec4(min(tx.rgb * vCol.rgb * 2.0 * k, vec3(1.0)), 1.0); }';
+    var prog;
+    try { prog = compile(gl, vs, fs); } catch (e) { return ICON; }
+    atlas();
+    var tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, ATLAS, ATLAS_H, 0, gl.RGBA, gl.UNSIGNED_BYTE, atlasPixels);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    // 斜め上（横 45 度、上から 30 度）から見る、遠近のない投影
+    var e = [0.5 + 4, 0.5 + 3.27, 0.5 + 4], view = lookAt(e, [0.5, 0.5, 0.5], [0, 1, 0]), h = 0.86;
+    var proj = new Float32Array([1 / h, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -2 / 20, 0, 0, -0.02, -(20 + 0.1) / (20 - 0.1), 1]);
+    ICON = { cv: cv, gl: gl, prog: prog, tex: tex, vp: mul(proj, view), bufs: { pos: gl.createBuffer(), col: gl.createBuffer(), uv: gl.createBuffer(), lt: gl.createBuffer(), idx: gl.createBuffer() },
+      loc: { aPos: gl.getAttribLocation(prog, 'aPos'), aCol: gl.getAttribLocation(prog, 'aCol'), aUV: gl.getAttribLocation(prog, 'aUV'), aLt: gl.getAttribLocation(prog, 'aLt'), uVP: gl.getUniformLocation(prog, 'uVP'), uAtlas: gl.getUniformLocation(prog, 'uAtlas') } };
+    return ICON;
+  }
+  WG.renderBlockIcon = function (id) {
+    var I = iconGL();
+    if (!I || id == null || !WG.BLOCKS[id]) return null;
+    var vol = new Volume(null, 0, 0, 1, 0, 0);
+    vol.v[(1 * vol.sz + 1) * vol.sx + 1] = id; vol.bio[0] = WG.BI ? WG.BI.PLAINS : 0;
+    var mesh = meshPart(vol, 1, 1, 2, 2).opaque, gl = I.gl, B2 = I.bufs, L = I.loc;
+    if (!mesh.idx.length) return null;
+    gl.viewport(0, 0, 96, 96); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+    gl.useProgram(I.prog); gl.uniformMatrix4fv(L.uVP, false, I.vp);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, I.tex); gl.uniform1i(L.uAtlas, 0);
+    [['pos', L.aPos, gl.SHORT, false], ['col', L.aCol, gl.UNSIGNED_BYTE, true], ['uv', L.aUV, gl.UNSIGNED_BYTE, false], ['lt', L.aLt, gl.UNSIGNED_BYTE, false]].forEach(function (a) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, B2[a[0]]); gl.bufferData(gl.ARRAY_BUFFER, mesh[a[0]], gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(a[1]); gl.vertexAttribPointer(a[1], 4, a[2], a[3], 0, 0);
+    });
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, B2.idx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.idx, gl.STATIC_DRAW);
+    gl.drawElements(gl.TRIANGLES, mesh.idx.length, gl.UNSIGNED_INT, 0);
+    return I.cv.toDataURL();
   };
 
   WG.Volume = Volume;

@@ -69,7 +69,11 @@
   function remesh(g, x, z) { g.walker.remesh(x, z); }
 
   // 絵画の一覧 [名前, 幅, 高さ]
-  var ARTS = [['SUNSET', 1, 1], ['FLOWER', 1, 1], ['MOUNTAINS', 2, 1], ['LAKE', 2, 1], ['TOWER', 1, 2], ['FOREST', 2, 2], ['STARS', 2, 2]];
+  // 絵の中身は tools/blockart/paintings.py で描く（[名前, 横, 縦]）
+  var ARTS = [['SUNSET', 1, 1], ['FLOWER', 1, 1], ['FRUIT', 1, 1], ['BOAT', 1, 1], ['MOUNTAINS', 2, 1], ['LAKE', 2, 1], ['DUNES', 2, 1],
+    ['TOWER', 1, 2], ['WATERFALL', 1, 2], ['FOREST', 2, 2], ['STARS', 2, 2], ['VOLCANO', 2, 2],
+    ['VALLEY', 4, 2], ['SEA', 4, 2], ['CASTLE', 4, 3], ['AURORA', 4, 4]];
+  var ART_SIZE = {}; ARTS.forEach(function (a) { ART_SIZE[a[0]] = a; });
   WG.PAINTINGS = ARTS;
   // 旗の模様 [キー, 名前, 布の上の四角（x0, 上からの y0, x1, y1。布は 14×28）]
   var PATTERNS = [['stripe_bottom', '下の帯', [[0, 21, 14, 28]]], ['stripe_top', '上の帯', [[0, 0, 14, 7]]], ['stripe_left', '左の帯', [[0, 0, 4, 28]]],
@@ -342,7 +346,8 @@
   };
 
   // ---------------- 描く：絵画・額縁の中身・旗・ビーコンの光・花火 ----------------
-  var WHITE = [255, 255, 255];
+  var WHITE = [255, 255, 255], FRAME_TILE = null;
+  function frameTile() { if (FRAME_TILE == null) FRAME_TILE = WG.atlasTile(WG.B.SPRUCE_PLANKS != null ? WG.B.SPRUCE_PLANKS : WG.B.OAK_PLANKS, 'side'); return FRAME_TILE; }
   var drawExtra = Game.prototype.drawExtra;
   Game.prototype.drawExtra = function (solid, a, cube) {
     drawExtra.call(this, solid, a, cube);
@@ -352,7 +357,20 @@
       var n = NV[pt.face], R = RIGHT[pt.face], tile = WG.extraTile('PAINT_' + pt.art + '_' + pt.tile);
       var cx = q[0] + 0.5 - n[0] * (0.5 - 0.07), cz = q[2] + 0.5 - n[1] * (0.5 - 0.07);
       var P = [[cx - R[0] * 0.5, q[1] + 1, cz - R[1] * 0.5], [cx + R[0] * 0.5, q[1] + 1, cz + R[1] * 0.5], [cx + R[0] * 0.5, q[1], cz + R[1] * 0.5], [cx - R[0] * 0.5, q[1], cz - R[1] * 0.5]];
-      WG.quad3d(solid, P, tile, [235, 235, 235], w.lightLevels(cx + n[0] * 0.5, q[1] + 0.5, cz + n[1] * 0.5));
+      var lt = w.lightLevels(cx + n[0] * 0.5, q[1] + 0.5, cz + n[1] * 0.5);
+      WG.quad3d(solid, P, tile, [235, 235, 235], lt);
+      // 額縁の厚み：絵の外側の辺だけ、壁から絵の面までを木の色でふさぐ
+      var sz = ART_SIZE[pt.art], wood = WG.extraTile('PAINT_' + pt.art + '_0');
+      if (!sz) return;
+      var col = pt.tile % sz[1], row = Math.floor(pt.tile / sz[1]), bx = q[0] + 0.5 - n[0] * 0.5, bz = q[2] + 0.5 - n[1] * 0.5;
+      var edge = function (A, Bp, shade) {
+        WG.quad3d(solid, [[A[0] + n[0] * 0.07, A[1], A[2] + n[1] * 0.07], [Bp[0] + n[0] * 0.07, Bp[1], Bp[2] + n[1] * 0.07], [Bp[0], Bp[1], Bp[2]], [A[0], A[1], A[2]]], frameTile(), [shade, shade * 0.8, shade * 0.62], lt);
+      };
+      var L0 = [bx - R[0] * 0.5, bz - R[1] * 0.5], L1 = [bx + R[0] * 0.5, bz + R[1] * 0.5];
+      if (row === 0) edge([L1[0], q[1] + 1, L1[1]], [L0[0], q[1] + 1, L0[1]], 190);
+      if (row === sz[2] - 1) edge([L0[0], q[1], L0[1]], [L1[0], q[1], L1[1]], 110);
+      if (col === 0) edge([L0[0], q[1] + 1, L0[1]], [L0[0], q[1], L0[1]], 150);
+      if (col === sz[1] - 1) edge([L1[0], q[1], L1[1]], [L1[0], q[1] + 1, L1[1]], 130);
     });
     if (wd.frames) wd.frames.forEach(function (s, k) {
       var q = near(k); if (!q) return;

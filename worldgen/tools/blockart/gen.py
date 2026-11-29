@@ -1605,61 +1605,11 @@ def main():
     for k, im in [('DETECTOR_RAIL_NS', rail_special(False, False)), ('DETECTOR_RAIL_EW', rail_special(True, False)),
                   ('ACTIVATOR_RAIL_NS', rail_special(False, True)), ('ACTIVATOR_RAIL_EW', rail_special(True, True))]:
         put(k, im, cut=im)
-    # ---- 絵画（このゲームのために描いた絵。大きさごとに 16×16 に分ける）----
-    def painting(name, w, h, fn):
-        W2, H2 = w * 16, h * 16
-        pix = [[fn(x, y, W2, H2) for x in range(W2)] for y in range(H2)]
-        for x in range(W2):
-            pix[0][x] = [96, 70, 44]; pix[H2 - 1][x] = [70, 50, 30]
-        for y in range(H2):
-            pix[y][0] = [96, 70, 44]; pix[y][W2 - 1] = [70, 50, 30]
-        for j in range(h):
-            for i in range(w):
-                tile = Img()
-                for y in range(16):
-                    for x in range(16): tile.set(x, y, pix[j * 16 + y][i * 16 + x])
-                extra['PAINT_' + name + '_' + str(j * w + i)] = tile
-    def q(c, n=24): return [int(v) // n * n for v in c]
-    def sunset(x, y, W2, H2):
-        if y > H2 * 0.62: return q([30 + 20 * ((x + y) % 3 == 0), 60, 110 + 30 * ((x * 3 + y) % 5 == 0)])
-        if math.hypot(x - W2 * 0.5, y - H2 * 0.6) < 4: return [255, 220, 120]
-        t = y / (H2 * 0.62); return q(mixc([110, 70, 140], [250, 150, 70], t))
-    def flower(x, y, W2, H2):
-        if 5 <= x <= 10 and 9 <= y <= 14: return [70, 110, 160] if x in (5, 10) or y == 14 else [100, 150, 200]
-        if x in (7, 8) and 4 <= y <= 8: return [70, 130, 50]
-        if math.hypot(x - 7.5, y - 3.5) < 2.6: return [220, 70, 80] if math.hypot(x - 7.5, y - 3.5) > 1 else [250, 210, 80]
-        return q([216, 204, 176], 12)
-    def mountains(x, y, W2, H2):
-        h1 = 9 + 4 * math.sin(x * 0.35) + 2 * math.sin(x * 0.9); h2 = 12 + 2 * math.sin(x * 0.5 + 1)
-        if y > h2: return q([80, 130, 70])
-        if y > h1: return [120, 120, 130] if y > h1 + 1.5 else [236, 240, 244]
-        return q(mixc([150, 190, 230], [220, 230, 240], y / 16))
-    def lake(x, y, W2, H2):
-        if y > 10: return [60, 110, 170] if (x + y) % 4 else [90, 140, 200]
-        if 18 <= x <= 25 and 4 <= y <= 9: return [180, 60, 50] if y < 6 and abs(x - 21.5) < (y - 3) * 1.2 else [200, 180, 140] if not (21 <= x <= 22 and y >= 7) else [80, 50, 30]
-        if y > 8: return q([90, 150, 70])
-        return q(mixc([160, 200, 240], [230, 240, 250], y / 10))
-    def tower(x, y, W2, H2):
-        if 5 <= x <= 10 and y >= 8:
-            if (x == 7 or x == 8) and y % 6 in (2, 3): return [250, 220, 120]
-            return [150, 140, 130] if (x + y // 3) % 3 else [120, 112, 104]
-        if 4 <= x <= 11 and 4 <= y < 8 and abs(x - 7.5) <= (y - 3): return [140, 60, 60]
-        if y > 28: return [70, 120, 60]
-        return q(mixc([40, 50, 110], [190, 110, 140], y / 32))
-    def forest(x, y, W2, H2):
-        if 13 <= x <= 18 and y > 18: return [170, 140, 90]
-        for tx in (4, 10, 22, 28):
-            if abs(x - tx) <= 1 and 18 <= y <= 26: return [90, 60, 36]
-            if math.hypot(x - tx, y - 14) < 5.5: return [50, 110, 50] if (x + y) % 3 else [70, 140, 60]
-        if y > 24: return q([80, 140, 60])
-        return q(mixc([170, 210, 240], [210, 230, 245], y / 24))
-    def stars(x, y, W2, H2):
-        if math.hypot(x - 22, y - 9) < 5: return [240, 236, 210] if math.hypot(x - 24, y - 8) > 3.2 else [24, 30, 60]
-        if y > 24: return [30, 50, 40] if (x // 3 + y) % 2 else [24, 40, 32]
-        if hsh(140, x, y) % 23 == 0: return [250, 250, 220]
-        return q(mixc([10, 14, 40], [40, 50, 100], y / 24), 8)
-    painting('SUNSET', 1, 1, sunset); painting('FLOWER', 1, 1, flower); painting('MOUNTAINS', 2, 1, mountains); painting('LAKE', 2, 1, lake)
-    painting('TOWER', 1, 2, tower); painting('FOREST', 2, 2, forest); painting('STARS', 2, 2, stars)
+    # ---- 絵画（このゲームのために描いた絵。描き方は tools/blockart/paintings.py）----
+    import sys as _sys, os as _os
+    _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+    import paintings
+    paintings.make(extra, Img)
 
     # ---- 第 2 回（アイテム）：ケーキ・ビートルート・スイートベリーの茂み・ジュークボックス ----
     cake_side, cake_top, cake_bot = Img(), Img(), Img()
