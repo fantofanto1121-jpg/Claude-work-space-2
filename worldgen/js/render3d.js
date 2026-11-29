@@ -161,13 +161,13 @@
     var pos = new Int16Array(cap * 4), col = new Uint8Array(cap * 4), uv = new Uint8Array(cap * 4), lt = new Uint8Array(cap * 4), idx = new Uint32Array(cap * 3 / 2);
     if (this.pos) { pos.set(this.pos); col.set(this.col); uv.set(this.uv); lt.set(this.lt); idx.set(this.idx); }
     this.pos = pos; this.col = col; this.uv = uv; this.lt = lt; this.idx = idx; this.cap = cap;
-    if (this.curS == null) { this.curS = 255; this.curB = 0; this.curN = 0; this.curW = 0; }
+    if (this.curS == null) { this.curS = 255; this.curB = 0; this.curN = 0; this.curW = 0; this.curR = 0; }
   };
   // 色は 2 倍して使う（明るさ 1 = 127.5）。tu, tv は面の中の位置（0〜16）、tile はアトラスの番号。
   Buf.prototype.vert = function (x, y, z, r, g, b, a, tu, tv, tile) {
     if (this.nv >= this.cap) this.grow(this.cap * 2);
     var o = this.nv * 4;
-    this.pos[o] = x; this.pos[o + 1] = y; this.pos[o + 2] = z;
+    this.pos[o] = x; this.pos[o + 1] = y; this.pos[o + 2] = z; this.pos[o + 3] = this.curR;   // 見た目の回し方（0〜7）
     this.col[o] = r; this.col[o + 1] = g; this.col[o + 2] = b; this.col[o + 3] = a;
     this.uv[o] = tu; this.uv[o + 1] = tv; this.uv[o + 2] = tile & 255; this.uv[o + 3] = tile >> 8;
     // 光の段階（空の光 × 17、ブロックの光 × 17）。明るさは描くときに時刻に合わせて決める。
@@ -203,6 +203,15 @@
     var uOff = DIRS.map(function (d) { return d.u[0] + d.u[2] * sx + d.u[1] * sxz; });
     var vOff = DIRS.map(function (d) { return d.v[0] + d.v[2] * sx + d.v[1] * sxz; });
     var ao = [0, 0, 0, 0], FL = WG.FLUID, FLV = WG.FLUID_LEVEL;
+    // 見た目を場所ごとに回す・裏返すブロック（同じ模様のくり返しを目立たなくする）。1：全部の面を回す、2：上下の面だけ回し、横は左右の裏返しだけ
+    var ROTT = WG.ROTATE_TABLE || (WG.ROTATE_TABLE = (function () {
+      var t = new Uint8Array(WG.BLOCKS.length);
+      WG.BLOCKS.forEach(function (b) {
+        if (/^(STONE|DIRT|SAND|RED_SAND|GRAVEL|CLAY|SNOW_BLOCK|NETHERRACK|END_STONE|ANDESITE|DIORITE|GRANITE|TUFF|CALCITE|MUD|COARSE_DIRT|SOUL_SAND|SOUL_SOIL|MOSS_BLOCK|OBSIDIAN|BEDROCK|ICE|PACKED_ICE|BLUE_ICE|SMOOTH_BASALT|DRIPSTONE_BLOCK|SCULK|NETHER_WART_BLOCK|WARPED_WART_BLOCK|GLOWSTONE|TERRACOTTA|COBBLESTONE|MOSSY_COBBLESTONE|ROOTED_DIRT|PACKED_MUD)$|_LEAVES$|_WOOL$|_CONCRETE_POWDER$|_ORE$/.test(b.key)) t[b.id] = 1;
+        else if (/^(GRASS|PODZOL|MYCELIUM|CRIMSON_NYLIUM|WARPED_NYLIUM|DEEPSLATE|SANDSTONE|RED_SANDSTONE|DIRT_PATH)$/.test(b.key)) t[b.id] = 2;
+      });
+      return t;
+    })());
     var OCC = WG.OCCLUDE_TABLE || (WG.OCCLUDE_TABLE = (function () { var t = new Uint8Array(WG.BLOCKS.length); WG.BLOCKS.forEach(function (b) { t[b.id] = OPQ[b.id] && !/_LEAVES$/.test(b.key) ? 1 : 0; }); return t; })());
     var LEAF = WG.LEAF_TABLE || (WG.LEAF_TABLE = (function () { var t = new Uint8Array(WG.BLOCKS.length); WG.BLOCKS.forEach(function (b) { if (/_LEAVES$|^AZALEA_LEAVES|^FLOWERING_AZALEA_LEAVES/.test(b.key)) t[b.id] = 1; }); return t; })());
     // 明るさ（歩く表示のときだけ。立体の模型では切り口が暗くならないよう、明るさを付けない）
@@ -245,7 +254,7 @@
         for (var vx = vx0; vx < vx1; vx++) {
           var i = base + vx, id = v[i];
           if (id === 0) continue;
-          op.curN = wa.curN = 0; op.curW = wa.curW = 0;
+          op.curN = wa.curN = 0; op.curW = wa.curW = 0; op.curR = wa.curR = 0;
           var wx = vol.x0 + vx - 1, wz = vol.z0 + vz - 1;
           var bio = vol.bio[(vz - 1) * vol.size + vx - 1];
           var lx = (vx - 1) * P, ly = (vy - 1) * P, lz = (vz - 1) * P;
@@ -263,6 +272,7 @@
               var c = faceBase(id, fo, bio), tile = TT[id * 3 + FACE_IX[fo]], side = D.n[1] === 0;
               var uo = uOff[d], vo = vOff[d];
               op.curN = em > 0 ? 0 : d + 1; op.curW = LEAF[id] ? 70 : 0;
+              if (ROTT[id]) { var rh = WG.hash(7, wx, wy, wz, 31) & 7; op.curR = ROTT[id] === 1 || D.n[1] !== 0 ? rh : rh & 4; }
               for (k = 0; k < 4; k++) {
                 var su = CORNERS[k][0] ? uo : -uo, sv = CORNERS[k][1] ? vo : -vo;
                 var s1 = OPQ[v[ni + su]], s2 = OPQ[v[ni + sv]], s3 = OPQ[v[ni + su + sv]];
@@ -294,6 +304,7 @@
               op.quad(v0, ao[0] + ao[2] < ao[1] + ao[3]);
             }
           } else if (id === B.GLASS || STAINED[id]) {
+            op.curR = wa.curR = 0;
             // ガラス。色付きガラスは半透明の層（水と同じ）に描く（以前は描く所がなく、見えなかった）
             var gbuf = STAINED[id] ? wa : op;
             for (d = 0; d < 6; d++) {
@@ -550,7 +561,7 @@
     'uniform mat4 uVP; uniform vec3 uOrigin; uniform vec3 uEye; uniform float uScale;',
     'uniform float uSkyDark; uniform vec3 uSkyTint; uniform float uAmbK;',
     'uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uTime; uniform float uWind; uniform mat4 uLightVP;',
-    'varying vec4 vCol; varying vec2 vUV; varying float vTile; varying float vBig;',
+    'varying vec4 vCol; varying vec2 vUV; varying float vTile; varying float vBig; varying float vRot;',
     'varying vec3 vRel; varying vec2 vWxz; varying vec3 vLs; varying vec3 vLsun; varying vec3 vLb; varying float vEm; varying vec4 vSP; varying float vCode; varying float vSky;',
     // 明るさの曲線（Minecraft の曲線と、明るさ設定「中」の補正）
     'float curve(float l){ float f = clamp(l / 15.0, 0.0, 1.0); float b = f / (4.0 - 3.0 * f); float g = 1.0 - pow(1.0 - b, 4.0); return b + (g - b) * 0.5; }',
@@ -560,7 +571,7 @@
     'float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; } return s; }',
     'void main(){ vec3 p = aPos.xyz / 16.0 * uScale + uOrigin; vCol = aCol; vUV = aUV.xy / 16.0;',
     // 128 以上の上位バイトは 16×16 のアイコン（番号は小さくしてから渡す：mediump でも正確なように）
-    '  vBig = step(127.5, aUV.w); vTile = aUV.z + (aUV.w - vBig * 128.0) * 256.0;',
+    '  vBig = step(127.5, aUV.w); vTile = aUV.z + (aUV.w - vBig * 128.0) * 256.0; vRot = aPos.w;',
     '  float code = aLt.z; vCode = code; float sw = aLt.w / 255.0;',
     // 風：草花の上の端と葉が、場所ごとにずれた波で揺れる
     '  if (sw > 0.0) { float ph = uTime * 1.7 + p.x * 0.63 + p.z * 0.41; p.x += (sin(ph) + 0.45 * sin(ph * 2.3 + p.y * 1.7)) * 0.055 * sw * uWind; p.z += (cos(ph * 0.83 + p.x * 0.27) + 0.35 * sin(ph * 1.9)) * 0.04 * sw * uWind; }',
@@ -607,7 +618,7 @@
     '  return c; }'
   ].join('\n');
   var FS = PREC + [
-    'varying vec4 vCol; varying vec2 vUV; varying float vTile; varying float vBig;',
+    'varying vec4 vCol; varying vec2 vUV; varying float vTile; varying float vBig; varying float vRot;',
     'varying vec3 vRel; varying vec2 vWxz; varying vec3 vLs; varying vec3 vLsun; varying vec3 vLb; varying float vEm; varying vec4 vSP; varying float vCode; varying float vSky;',
     'uniform sampler2D uAtlas; uniform sampler2D uShadow; uniform float uShadowOn; uniform float uShadowTx; uniform float uSunShadeK;',
     'uniform vec3 uFog; uniform vec2 uFogR; uniform float uFogSky; uniform float uHaze; uniform float uAlpha; uniform float uAmb; uniform float uTimeF; uniform float uWaterPass; uniform float uDebug;',
@@ -621,7 +632,10 @@
     '  return mix(sum / 9.0, 1.0, smoothstep(0.82, 0.98, max(e.x, e.y))); }',
     'void main(){',
     '  float t = floor(vTile + 0.5), sz = 16.0; vec2 org = vec2(mod(t, 32.0), floor(t / 32.0)) * 16.0;',
-    '  vec2 uv = (org + clamp(vUV, 0.5 / sz, 1.0 - 0.5 / sz) * sz) / vec2(512.0, 1024.0);',
+    '  vec2 q = vUV; float rr = floor(vRot + 0.5);',
+    '  if (rr > 3.5) { q.x = 1.0 - q.x; rr -= 4.0; }',
+    '  if (rr > 0.5 && rr < 1.5) q = vec2(q.y, 1.0 - q.x); else if (rr > 1.5 && rr < 2.5) q = 1.0 - q; else if (rr > 2.5) q = vec2(1.0 - q.y, q.x);',
+    '  vec2 uv = (org + clamp(q, 0.5 / sz, 1.0 - 0.5 / sz) * sz) / vec2(512.0, 1024.0);',
     '  vec4 tx = texture2D(uAtlas, uv); if (tx.a < 0.5) discard;',
     '  float sh = 1.0; if (uShadowOn > 0.5) sh = shadowAt();',
     '  vec3 Ls = vCode < 0.5 ? vLs * mix(1.0 - uSunShadeK, 1.0, sh) : vLs;',

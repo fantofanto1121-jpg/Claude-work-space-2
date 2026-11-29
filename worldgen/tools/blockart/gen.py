@@ -89,7 +89,7 @@ def stats(f):
     vals = sorted(v for r in f for v in r)
     return vals[len(vals) // 20], vals[-len(vals) // 20]
 
-def noisy(base, seed, levels=(0.74, 0.86, 1.0, 1.12), oct=((4, 0.55), (2, 0.3), (1, 0.15))):
+def noisy(base, seed, levels=(0.74, 0.86, 1.0, 1.12), oct=((8, 0.3), (4, 0.28), (2, 0.22), (1, 0.2))):
     f = field(seed, oct)
     lo, hi = stats(f)
     return quant(base, f, levels, lo, hi)
@@ -520,6 +520,188 @@ def ladder(wood):
             img.set(x, y, sc(wood, 1.05)); img.set(x, y + 1, sc(wood, 0.7))
     return img
 
+# ---- 見た目の作り直し（自然のブロック）：細かいタイル状のノイズを順位で 5 段に分け、
+#      くり返しの模様が目立たないようにする。ひび・小石・樹皮のすじなどは手で描くように置く ----
+def ranks(f):
+    vals = sorted((f[y][x], y, x) for y in range(N) for x in range(N))
+    out = [[0.0] * N for _ in range(N)]
+    for i, (_, y, x) in enumerate(vals): out[y][x] = i / (N * N - 1)
+    return out
+
+def tones(base, f, cuts, levels):
+    img = Img()
+    for y in range(N):
+        for x in range(N):
+            v = f[y][x]; k = levels[-1]
+            for i, c in enumerate(cuts):
+                if v < c: k = levels[i]; break
+            img.set(x, y, sc(base, k))
+    return img
+
+def stone(base, seed):
+    f = ranks(field(seed, ((8, 0.3), (4, 0.28), (2, 0.22), (1, 0.2))))
+    img = tones(base, f, (0.1, 0.32, 0.66, 0.9), (0.82, 0.9, 0.97, 1.03, 1.09))
+    r = random.Random(seed * 7 + 3)
+    for _ in range(7):   # 細いひび（下に影、上に光）
+        x, y = r.randrange(N), r.randrange(N)
+        for k in range(r.randrange(2, 5)):
+            img.set((x + k) % N, y % N, sc(base, 0.72))
+            if r.random() < 0.6: img.set((x + k) % N, (y - 1) % N, sc(base, 1.1))
+            if r.random() < 0.25: y += r.choice((-1, 1))
+    for _ in range(6):
+        img.set(r.randrange(N), r.randrange(N), sc(base, 1.13))
+    return img
+
+def grass_top(base, seed):
+    f = ranks(field(seed, ((8, 0.22), (4, 0.2), (2, 0.2), (1, 0.38))))
+    img = tones(base, f, (0.12, 0.34, 0.64, 0.88), (0.8, 0.89, 0.97, 1.04, 1.12))
+    r = random.Random(seed * 5 + 1)
+    for _ in range(22):   # 葉先の光と、根もとの影
+        x, y = r.randrange(N), r.randrange(N)
+        img.set(x, y, sc(base, 1.17)); img.set(x, (y + 1) % N, sc(base, 0.84))
+    return img
+
+def gravel(base, seed):
+    img = Img(sc(base, 0.56))
+    r = random.Random(seed)
+    tint = [base, mixc(base, [150, 124, 104], 0.35), mixc(base, [110, 116, 124], 0.3), sc(base, 1.08)]
+    for _ in range(24):
+        cx, cy = r.random() * N, r.random() * N
+        rx, ry = 1.3 + r.random() * 1.4, 1.1 + r.random() * 1.0
+        k, tc = r.choice((0.84, 0.92, 1.0, 1.08, 1.14)), r.choice(tint)
+        for yy in range(int(cy - ry) - 1, int(cy + ry) + 2):
+            for xx in range(int(cx - rx) - 1, int(cx + rx) + 2):
+                dx, dy = (xx + 0.5 - cx) / rx, (yy + 0.5 - cy) / ry
+                d = dx * dx + dy * dy
+                if d > 1.0: continue
+                kk = k + (0.13 if dx + dy < -0.7 else -0.17 if dx + dy > 0.75 else 0)
+                img.set(xx % N, yy % N, sc(tc, kk))
+    return img
+
+_old_log_side = log_side
+def log_side(base, seed, birch=False):
+    if birch: return _old_log_side(base, seed, True)
+    img = Img(); r = random.Random(seed)
+    # 樹皮：2〜3 画素の隆起の間に、ゆるく曲がる深いすじ
+    edges, x = [], 0
+    while x < N:
+        edges.append(x); x += r.choice((2, 3, 3, 4))
+    furrow = [[False] * N for _ in range(N)]
+    for e in edges:
+        xx = e
+        for y in range(N):
+            if r.random() < 0.18: xx += r.choice((-1, 1))
+            furrow[y][xx % N] = True
+    for y in range(N):
+        for x in range(N):
+            v = 0.94 + 0.12 * ((hsh(seed, x, y // 2) % 5) / 4)
+            if furrow[y][x]: k = 0.66
+            elif furrow[y][(x - 1) % N]: k = v * 1.08
+            elif furrow[y][(x + 1) % N]: k = v * 0.88
+            else: k = v
+            img.set(x, y, sc(base, k))
+    for _ in range(4):   # 横の小さな割れ目
+        x, y = r.randrange(N), r.randrange(N)
+        img.set(x, y, sc(base, 0.7)); img.set((x + 1) % N, y, sc(base, 0.74))
+    return img
+
+_old_water = water
+def water(base, seed):
+    f = ranks(field(seed, ((8, 0.4), (4, 0.3), (2, 0.2), (1, 0.1))))
+    img = tones(base, f, (0.2, 0.45, 0.75, 0.93), (0.9, 0.95, 1.0, 1.05, 1.12))
+    return img
+
+def wool(base, levels):
+    f = ranks(field(39, ((8, 0.25), (4, 0.25), (2, 0.2), (1, 0.3))))
+    img = Img()
+    lo, hi = levels[0], levels[-1]
+    for y in range(N):
+        for x in range(N):
+            st = ((x + (y // 2) * 2) % 4)   # 斜めの編み目
+            k = lo + (hi - lo) * (0.35 + 0.4 * f[y][x])
+            k *= 1.06 if st == 0 else 0.97 if st == 2 else 1.0
+            if (x + y * 3) % 7 == 0: k *= 0.93
+            img.set(x, y, sc(base, k))
+    return img
+
+def ice_tex(base, seed):
+    f = ranks(field(seed, ((8, 0.45), (4, 0.3), (2, 0.25))))
+    img = tones(base, f, (0.2, 0.5, 0.8, 0.95), (0.9, 0.96, 1.0, 1.05, 1.1))
+    r = random.Random(seed)
+    for _ in range(3):   # 白いひび（枝分かれ）
+        x, y = r.random() * N, r.random() * N
+        a = r.random() * 6.28
+        for k in range(r.randrange(5, 9)):
+            img.set(int(x) % N, int(y) % N, [238, 248, 255])
+            x += math.cos(a); y += math.sin(a); a += r.uniform(-0.6, 0.6)
+    for _ in range(4):
+        img.set(r.randrange(N), r.randrange(N), [250, 254, 255])
+    return img
+
+def obsidian(base, seed):
+    f = ranks(field(seed, ((8, 0.3), (4, 0.3), (2, 0.2), (1, 0.2))))
+    img = tones(base, f, (0.15, 0.4, 0.7, 0.92), (0.66, 0.82, 0.96, 1.1, 1.28))
+    r = random.Random(seed)
+    for _ in range(6):   # 紫のきらめき
+        x, y = r.randrange(N), r.randrange(N)
+        img.set(x, y, mixc(base, [168, 120, 220], 0.62))
+        if r.random() < 0.5: img.set((x + 1) % N, y, mixc(base, [120, 80, 170], 0.5))
+    return img
+
+def lumps(base, seed, levels=(0.68, 0.82, 0.94, 1.04, 1.14)):
+    # 盛り上がった塊（ネザーラックなど）：塊ごとに明るい上側と暗い下側
+    f = ranks(field(seed, ((4, 0.45), (2, 0.35), (1, 0.2))))
+    img = Img()
+    for y in range(N):
+        for x in range(N):
+            v = f[y][x]; up = f[(y - 1) % N][x]; dn = f[(y + 1) % N][x]
+            k = levels[min(4, int(v * 5))]
+            if v > up + 0.18: k *= 1.08
+            elif v < dn - 0.18: k *= 0.84
+            img.set(x, y, sc(base, k))
+    return img
+
+_old_log_top = log_top
+def log_top(bark, wood, seed):
+    # 丸い年輪：外側の樹皮、内側の年輪（少しゆがむ）、中心の芯
+    img = Img()
+    for y in range(N):
+        for x in range(N):
+            dx, dy = x - 7.5, y - 7.5
+            d = math.sqrt(dx * dx + dy * dy) + 0.6 * math.sin(math.atan2(dy, dx) * 3 + seed)
+            if max(abs(dx), abs(dy)) > 6.6:
+                img.set(x, y, sc(bark, 0.86 + 0.18 * ((hsh(seed, x, y) % 4) / 3))); continue
+            ring = int(d * 0.85) % 2
+            k = (1.07 if ring else 0.9) * (0.97 + 0.06 * ((hsh(seed, x, y) % 3) / 2))
+            if d < 1.2: k = 0.82
+            img.set(x, y, sc(wood, k))
+    return img
+
+def glowstone(base, seed):
+    img = Img(sc(base, 0.62)); r = random.Random(seed)
+    for _ in range(16):   # 光る結晶の塊：明るい芯と縁
+        cx, cy, rad = r.random() * N, r.random() * N, 1.2 + r.random() * 1.8
+        for yy in range(int(cy - rad) - 1, int(cy + rad) + 2):
+            for xx in range(int(cx - rad) - 1, int(cx + rad) + 2):
+                d = math.hypot(xx + 0.5 - cx, yy + 0.5 - cy) / rad
+                if d > 1: continue
+                img.set(xx % N, yy % N, mixc(sc(base, 0.9 + 0.35 * (1 - d)), [255, 250, 210], max(0, 0.6 - d) * 0.9))
+    return img
+
+def stem_tex(c, glow, seed):
+    # ネザーの茎：縦の繊維と、ところどころ光る筋
+    img = Img(); r = random.Random(seed)
+    cols = [r.choice((0.78, 0.9, 1.0, 1.1)) for _ in range(N)]
+    for y in range(N):
+        for x in range(N):
+            k = cols[x] * (0.95 + 0.1 * ((hsh(seed, x, y // 2) % 3) / 2))
+            if hsh(seed + 1, x, y // 4) % 11 == 0: k *= 0.75
+            img.set(x, y, sc(c, k))
+    for _ in range(7):
+        x, y = r.randrange(N), r.randrange(N)
+        for k in range(r.randrange(2, 5)): img.set(x, (y + k) % N, mixc(glow, sc(c, 1.2), 0.25 * k))
+    return img
+
 def main():
     out_png = sys.argv[1] if len(sys.argv) > 1 else None
     info = json.loads(subprocess.run(['node', os.path.join(HERE, 'colors.js')], capture_output=True, text=True, check=True).stdout)
@@ -548,8 +730,7 @@ def main():
     put('GRAVEL', gravel(col('GRAVEL'), 11))
     put('CLAY', noisy(col('CLAY'), 12, (0.92, 0.98, 1.04)))
     put('SNOW', specks(noisy(col('SNOW'), 13, (0.94, 0.98, 1.0, 1.02)), 14, 10, [[214, 226, 240]]))
-    ice = noisy(col('ICE'), 15, (0.9, 0.98, 1.06))
-    for i in range(3, 13): ice.set(i, 15 - i, [236, 246, 255]); ice.set(i + 1, 15 - i, [214, 232, 248])
+    ice = ice_tex(col('ICE'), 15)
     put('ICE', ice)
     put('WATER', water(col('WATER'), 0))
     put('LAVA', lava(col('LAVA'), 16))
@@ -571,7 +752,7 @@ def main():
         put(m + '_ORE', ore(st, c, s(m)))
         put('DEEPSLATE_' + m + '_ORE', ore(dp, c, s(m) + 7), ore(T['DEEPSLATE']['top'], c, s(m) + 9))
     # ネザー・エンド
-    nr = specks(noisy(col('NETHERRACK'), 22, (0.72, 0.86, 1.0, 1.1), ((2, 0.4), (1, 0.6))), 23, 12, [sc(col('NETHERRACK'), 0.55)])
+    nr = lumps(col('NETHERRACK'), 22)
     put('NETHERRACK', nr)
     put('QUARTZ_ORE', ore(nr, [236, 228, 220], 24))
     put('NETHER_GOLD_ORE', ore(nr, [244, 200, 60], 25))
@@ -583,8 +764,10 @@ def main():
     for y in range(N):
         for x in range(N):
             bs.set(x, y, sc(col('BASALT'), [0.78, 0.92, 1.04, 0.86][(x + (hsh(30, x) % 3)) % 4] * (0.96 + 0.08 * ((hsh(31, x, y) % 3) / 2))))
-    put('BASALT', bs, log_top(sc(col('BASALT'), 0.8), col('BASALT'), 32))
-    es = specks(noisy(col('END_STONE'), 33, (0.9, 0.97, 1.03, 1.08)), 34, 12, [sc(col('END_STONE'), 0.78)])
+    bt = stone(col('BASALT'), 32)
+    for i in range(N): bt.set(i, 0, sc(col('BASALT'), 0.78)); bt.set(0, i, sc(col('BASALT'), 0.78))
+    put('BASALT', bs, bt)
+    es = stone(col('END_STONE'), 33)
     put('END_STONE', es)
     put('OBSIDIAN', obsidian(col('OBSIDIAN'), 35))
     epf_top = es.copy()
@@ -602,7 +785,7 @@ def main():
     for k, p in [('COAL_BLOCK', 'noise'), ('IRON_BLOCK', 'rivet'), ('GOLD_BLOCK', 'shine'), ('COPPER_BLOCK', 'noise'), ('DIAMOND_BLOCK', 'facet'),
                  ('LAPIS_BLOCK', 'noise'), ('REDSTONE_BLOCK', 'dots'), ('QUARTZ_BLOCK', None)]:
         put(k, panel(col(k), s(k), p))
-    put('WHITE_WOOL', noisy(col('WHITE_WOOL'), 39, (0.86, 0.94, 1.0, 1.04), ((2, 0.5), (1, 0.5))))
+    put('WHITE_WOOL', wool(col('WHITE_WOOL'), (0.86, 0.94, 1.0, 1.04)))
     g = Img(alpha=True)
     for i in range(N):
         for (x, y) in [(i, 0), (0, i), (i, 15), (15, i)]:
@@ -619,8 +802,13 @@ def main():
     ct_side = pk.copy()
     for y in range(0, 3):
         for x in range(N): ct_side.set(x, y, sc(col('OAK_PLANKS'), 0.7 if y == 2 else 1.12))
-    for (x, y) in [(3, 6), (4, 7), (5, 8), (6, 9), (10, 6), (11, 6), (12, 6), (11, 7), (11, 8), (11, 9), (11, 10)]:
-        ct_side.set(x, y, [120, 120, 124])
+    steel, steel2, handle = [196, 198, 204], [128, 130, 138], [96, 62, 34]
+    for i in range(6):   # のこぎり：斜めの刃と歯
+        ct_side.set(2 + i, 5 + i, steel); ct_side.set(3 + i, 5 + i, steel2)
+        if i % 2 == 0: ct_side.set(2 + i, 6 + i, steel2)
+    for (x, y) in [(8, 11), (9, 12), (9, 11), (10, 12)]: ct_side.set(x, y, handle)
+    for x in range(10, 14): ct_side.set(x, 5, steel); ct_side.set(x, 6, steel2)   # 金づち
+    for y in range(7, 13): ct_side.set(11, y, handle); ct_side.set(12, y, sc(handle, 0.8))
     put('CRAFTING_TABLE', ct_side, ct_top, pk)
     fs = stone(col('FURNACE'), 40)
     fsf = fs.copy()
@@ -894,7 +1082,7 @@ def main():
     for k, c in WOOL.items():
         base = hx(c)
         lv = (0.8, 0.9, 1.0, 1.1) if sum(base) > 120 else (0.8, 1.0, 1.25, 1.5)
-        put(k + '_WOOL', noisy(base, 39, lv, ((2, 0.5), (1, 0.5))))
+        put(k + '_WOOL', wool(base, lv))
 
     # ネザーポータル：紫の渦
     pt = Img()
@@ -1021,7 +1209,7 @@ def main():
 
     # ---- 第 3 回：建材・飾り・収納 ----
     C16 = [('WHITE', '#e9ecec')] + list(WOOL.items()) + [('BROWN', '#72482a')]
-    put('BROWN_WOOL', noisy(hx('#72482a'), 39, (0.8, 1.0, 1.25, 1.5), ((2, 0.5), (1, 0.5))))
+    put('BROWN_WOOL', wool(hx('#72482a'), (0.8, 1.0, 1.25, 1.5)))
     tc_base = [152, 92, 66]
     for k, c in C16:
         base = hx(c)
@@ -1163,12 +1351,7 @@ def main():
             for y in range(hh): side.set(x, y, top.get(x, y))
         put(k + '_NYLIUM', side, top, nr)
         stc = [108, 40, 58] if k == 'CRIMSON' else [44, 90, 92]
-        stem_s = Img()
-        for y in range(N):
-            for x in range(N): stem_s.set(x, y, sc(stc, [0.8, 1.0, 1.15, 0.9][(x + hsh(164, x) % 2) % 4] * (0.95 + 0.1 * ((hsh(165, x, y // 3) % 3) / 2))))
-        for y in range(0, N, 5):
-            for x in range(N):
-                if hsh(166 + len(k), x, y) % 3 == 0: stem_s.set(x, y, [210, 120, 60] if k == 'CRIMSON' else [60, 220, 190])
+        stem_s = stem_tex(stc, [236, 120, 70] if k == 'CRIMSON' else [70, 226, 196], 164 + len(k))
         put(k + '_STEM', stem_s, log_top(stc, sc(stc, 1.35), 167))
         put(k + '_PLANKS', planks(sc(stc, 1.2), 168 + len(k)))
         put('NETHER_WART_BLOCK' if k == 'CRIMSON' else 'WARPED_WART_BLOCK', noisy([138, 26, 26] if k == 'CRIMSON' else [26, 122, 122], 169, (0.8, 0.92, 1.04, 1.16), ((2, 0.5), (1, 0.5))))
