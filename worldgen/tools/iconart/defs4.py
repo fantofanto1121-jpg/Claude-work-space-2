@@ -408,3 +408,13 @@ D['POPPED_CHORUS_FRUIT'] = (['................', '................', '.....AAAAA
 import defs2 as _d2s
 _ms = _d2s.D['MUSHROOM_STEW']
 D['SUSPICIOUS_STEW'] = (_ms[0], dict(_ms[1], C=ramp_from('#8a6a3a')), {'r': '#c42a24', 'y': '#f0d040', 'b': '#5a7ad8', 'g': '#5a8a3a'}, [(5, 5, 'y'), (9, 5, 'r'), (11, 6, 'b'), (7, 6, 'g'), (4, 6, 'b')])
+
+# ---- 真紅・歪んだ木の階段とドア（インベントリとレシピ本の絵） ----
+import defs3 as _d3n
+_d3n.RR.update({'crimson': ['#2a0e18', '#5a2238', '#7a2e4a', '#94405e', '#b05878'], 'warped': ['#0c2a2a', '#1e5250', '#2a6e6a', '#3a8882', '#52a29a']})
+for _k, _m in [('CRIMSON', 'crimson'), ('WARPED', 'warped')]:
+    D[_k + '_STAIRS'] = _d3n.block_item(_d3n.STAIRS, _m)
+    D[_k + '_SLAB'] = _d3n.block_item(_d3n.SLAB, _m)
+    _r, _fr, _fx, _mk = _d3n.door(_m)
+    _fx = dict(_fx); _fx['p'] = _d3n.RR[_m][1]
+    D[_k + '_DOOR'] = (_r, _fr, _fx, _mk)

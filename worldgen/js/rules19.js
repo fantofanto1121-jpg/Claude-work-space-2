@@ -496,7 +496,7 @@
     // 崖：となりの列より 5 以上高い列の、崖の面の中ほどに水の湧き口
     for (var z = 1; z < 15; z++) for (var x = 1; x < 15; x++) {
       var h = hm[(z << 4) | x], hv = hash(seed, x0 + x, 77, z0 + z, 1901);
-      if (hv % 9) continue;
+      if (hv % 61) continue;
       [[1, 0], [-1, 0], [0, 1], [0, -1]].some(function (d) {
         var nh = hm[((z + d[1]) << 4) | (x + d[0])];
         if (h - nh < 5) return false;
@@ -506,29 +506,18 @@
         bl[i] = B.WATER; list.push([x0 + x, y, z0 + z]); return true;
       });
     }
-    // 洞窟：空洞に面した壁に、浅い所は水、深い所は溶岩の湧き口
-    for (var n = 0; n < 6; n++) {
+    // 洞窟：深い所の空洞に面した壁に、溶岩の湧き口
+    for (var n = 0; n < 2; n++) {
       var hx = hash(seed, cx, n, cz, 1902), xx = 1 + hx % 14, zz = 1 + (hx >>> 4) % 14, yy = MINY + 8 + (hx >>> 8) % 100;
       if (yy >= hm[(zz << 4) | xx] - 6) continue;
       var ii = at(xx, yy, zz);
       if (bl[ii] !== B.STONE && bl[ii] !== B.DEEPSLATE) continue;
       var open = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]].some(function (d) { return bl[at(xx + d[0], yy + d[1], zz + d[2])] === B.AIR; });
       if (!open) continue;
-      bl[ii] = yy < 0 ? B.LAVA : B.WATER; list.push([x0 + xx, yy, z0 + zz]);
+      if (yy >= 0) continue;   // 洞窟の水の湧き口は、洞窟がつながっていると水びたしになるので作らない（深い所の溶岩だけ）
+      bl[ii] = B.LAVA; list.push([x0 + xx, yy, z0 + zz]);
     }
-    // 生成された水と溶岩のうち、横か下が空いているもの（滝・地下の水）も流し始める
-    var topH = 0; for (var q = 0; q < 256; q++) if (hm[q] > topH) topH = hm[q];
-    var lim = Math.min(bl.length - 256, (topH - MINY) << 8);   // 地面より下だけ（海や川の水面は見ない）
-    for (var k = 256; k < lim; k++) {
-      var id = bl[k];
-      if (id !== B.WATER && id !== B.LAVA) continue;
-      if ((k >> 8) + MINY >= hm[k & 255]) continue;
-      if (id === B.WATER && (k >> 8) + MINY < 0) continue;   // 深い所の水は、洞窟が水びたしにならないよう流さない
-      if (list.length >= 96) break;
-      var lx = k & 15, lz = (k >> 4) & 15;
-      var under = (k >> 8) + MINY < hm[(lz << 4) | lx];   // 地面より下（地下の水たまり）なら、下へ落ちる流れも
-      if ((under && bl[k - 256] === B.AIR) || (lx > 0 && bl[k - 1] === B.AIR) || (lx < 15 && bl[k + 1] === B.AIR) || (lz > 0 && bl[k - 16] === B.AIR) || (lz < 15 && bl[k + 16] === B.AIR)) list.push([x0 + lx, (k >> 8) + MINY, z0 + lz]);
-    }
+    // （地下の水たまりは流し始めない：洞窟が水びたしになるため。湧き口だけを流す）
     void H;
     if (list.length) SPRINGS.set(cx + ',' + cz + ',' + seed, list.slice(0, 400));
     return r;

@@ -448,6 +448,8 @@
       x.drawImage(spriteCanvas(sprite), sprite.length === 1024 ? 0 : 4, sprite.length === 1024 ? 0 : 4, sprite.length === 1024 ? 48 : 40, sprite.length === 1024 ? 48 : 40);
     } else {
       var id = it.block >= 0 ? it.block : it.icon, plains = WG.BI ? WG.BI.PLAINS : -1;
+      // 絵もブロックもないアイテムは、丸い塊の絵で代わりに描く（画面が止まらないように）
+      if (id == null || id < 0 || !WG.BLOCKS[id]) { var lump = itemPixels(key); if (lump) x.drawImage(spriteCanvas(lump), 4, 4, 40, 40); iconCache[key] = c.toDataURL(); return iconCache[key]; }
       var tTop = WG.tintOf(id, 'top', plains), tSide = WG.tintOf(id, 'side', plains);
       var top = faceCanvas(id, 'top', tTop), side = faceCanvas(id, 'side', tSide);
       x.setTransform(20 / 8, 10 / 8, -20 / 8, 10 / 8, 24, 3); x.drawImage(top, 0, 0, 8, 8);
