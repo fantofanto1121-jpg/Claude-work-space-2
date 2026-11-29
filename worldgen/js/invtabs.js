@@ -97,6 +97,7 @@
       keys = q ? allItems().filter(function (k) { var n = WG.itemName(k); return n.indexOf(q) >= 0 || k.toLowerCase().indexOf(q.toLowerCase()) >= 0; }) : allItems();
       var inp = document.createElement('input'); inp.className = 'csearch'; inp.placeholder = '名前で探す'; inp.value = q;
       grid.parentNode.insertBefore(inp, grid);
+      grid.style.height = '196px';   // 検索欄のぶん低くして、ほかのタブと枠の大きさをそろえる
       var self = this;
       inp.addEventListener('input', function () { self.csearch = inp.value; var pos = inp.selectionStart; self.renderInventory(); var n2 = self.ui.invBody.querySelector('.csearch'); if (n2) { n2.focus(); try { n2.setSelectionRange(pos, pos); } catch (e) { /* 何もしない */ } } });
       inp.addEventListener('mousedown', function (e) { e.stopPropagation(); });

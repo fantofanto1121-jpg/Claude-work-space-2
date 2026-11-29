@@ -1306,9 +1306,8 @@
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     // 斜め上（横 45 度、上から 30 度）から見る、遠近のない投影
-    var e = [0.5 + 4, 0.5 + 3.27, 0.5 + 4], view = lookAt(e, [0.5, 0.5, 0.5], [0, 1, 0]), h = 0.86;
-    var proj = new Float32Array([1 / h, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -2 / 20, 0, 0, -0.02, -(20 + 0.1) / (20 - 0.1), 1]);
-    ICON = { cv: cv, gl: gl, prog: prog, tex: tex, vp: mul(proj, view), bufs: { pos: gl.createBuffer(), col: gl.createBuffer(), uv: gl.createBuffer(), lt: gl.createBuffer(), idx: gl.createBuffer() },
+    var e = [0.5 + 4, 0.5 + 3.27, 0.5 + 4], view = lookAt(e, [0.5, 0.5, 0.5], [0, 1, 0]);
+    ICON = { cv: cv, gl: gl, prog: prog, tex: tex, view: view, bufs: { pos: gl.createBuffer(), col: gl.createBuffer(), uv: gl.createBuffer(), lt: gl.createBuffer(), idx: gl.createBuffer() },
       loc: { aPos: gl.getAttribLocation(prog, 'aPos'), aCol: gl.getAttribLocation(prog, 'aCol'), aUV: gl.getAttribLocation(prog, 'aUV'), aLt: gl.getAttribLocation(prog, 'aLt'), uVP: gl.getUniformLocation(prog, 'uVP'), uAtlas: gl.getUniformLocation(prog, 'uAtlas') } };
     return ICON;
   }
@@ -1321,7 +1320,18 @@
     if (!mesh.idx.length) return null;
     gl.viewport(0, 0, 96, 96); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
-    gl.useProgram(I.prog); gl.uniformMatrix4fv(L.uVP, false, I.vp);
+    // 形の大きさに合わせて映す範囲を決める：ふつうのブロックは今までと同じ大きさ、
+    // たいまつ・ろうそく・ボタンのような小さい物は最大 2.2 倍まで大きく、真ん中に描く
+    var m = I.view, P = mesh.pos, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (var i = 0; i < P.length; i += 4) {
+      var px = P[i] / 16, py = P[i + 1] / 16, pz = P[i + 2] / 16;
+      var sx = m[0] * px + m[4] * py + m[8] * pz + m[12], sy = m[1] * px + m[5] * py + m[9] * pz + m[13];
+      if (sx < x0) x0 = sx; if (sx > x1) x1 = sx; if (sy < y0) y0 = sy; if (sy > y1) y1 = sy;
+    }
+    var h = Math.min(0.86, Math.max(0.86 / 2.2, Math.max(x1 - x0, y1 - y0) * 0.5 * 1.16)), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    if (h >= 0.86) { cx = 0; cy = 0.02; }
+    var proj = new Float32Array([1 / h, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -2 / 20, 0, -cx / h, -cy / h, -(20 + 0.1) / (20 - 0.1), 1]);
+    gl.useProgram(I.prog); gl.uniformMatrix4fv(L.uVP, false, mul(proj, m));
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, I.tex); gl.uniform1i(L.uAtlas, 0);
     [['pos', L.aPos, gl.SHORT, false], ['col', L.aCol, gl.UNSIGNED_BYTE, true], ['uv', L.aUV, gl.UNSIGNED_BYTE, false], ['lt', L.aLt, gl.UNSIGNED_BYTE, false]].forEach(function (a) {
       gl.bindBuffer(gl.ARRAY_BUFFER, B2[a[0]]); gl.bufferData(gl.ARRAY_BUFFER, mesh[a[0]], gl.STATIC_DRAW);
