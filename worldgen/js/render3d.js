@@ -35,9 +35,9 @@
   };
 
   // ---- 見た目のアトラス ----
-  // 16×16 の見た目を 32×64 枚並べた 512×1024（ブロック・アイテム・生き物の質感で 1024 枚を超えたので縦に倍）。0 番は白（見た目のないブロック用）。同じ絵は 1 枚にまとめる。
+  // 16×16 の見た目を 32×128 枚並べた 512×2048（ブロック・アイテム・動く見た目・生き物の面ごとの絵）。0 番は白（見た目のないブロック用）。同じ絵は 1 枚にまとめる。
   // ブロックの見た目（js/tex16.js）もアイテムのアイコンも 16×16。古い 8×8 の絵は 2 倍に広げて入れる。
-  var FACE_IX = { top: 0, side: 1, bottom: 2 }, ATLAS = 512, ATLAS_H = 1024, PER_ROW = 32, TS = 16, tileTable = null, atlasPixels = null, seen = {};
+  var FACE_IX = { top: 0, side: 1, bottom: 2 }, ATLAS = 512, ATLAS_H = 2048, PER_ROW = 32, TS = 16, tileTable = null, atlasPixels = null, seen = {};
   function atlas() {
     if (tileTable) return tileTable;
     tileTable = new Uint16Array(WG.BLOCKS.length * 3);
@@ -100,6 +100,8 @@
       if (px) itemTiles[k] = rgbaTile(px);
     });
     // ブロックではない追加の見た目（レッドストーンの粉の線など）
+    // 見た目を足す仕組み（生き物の面ごとの絵など。js/mobskins.js）は、ここで EXTRA_TILES に加える
+    (WG.ATLAS_HOOKS || []).forEach(function (f) { f(); });
     if (WG.EXTRA_TILES) Object.keys(WG.EXTRA_TILES).forEach(function (k) { extraTiles[k] = rgbaTile(WG.EXTRA_TILES[k]); });
     CRACKS.forEach(function (rows, st) {
       if (extraTiles['CRACK_' + st] != null) { crackTiles.push(extraTiles['CRACK_' + st]); return; }
@@ -732,7 +734,7 @@
     '  vec2 q = vUV; float rr = floor(vRot + 0.5);',
     '  if (rr > 3.5) { q.x = 1.0 - q.x; rr -= 4.0; }',
     '  if (rr > 0.5 && rr < 1.5) q = vec2(q.y, 1.0 - q.x); else if (rr > 1.5 && rr < 2.5) q = 1.0 - q; else if (rr > 2.5) q = vec2(1.0 - q.y, q.x);',
-    '  vec2 uv = (org + clamp(q, 0.5 / sz, 1.0 - 0.5 / sz) * sz) / vec2(512.0, 1024.0);',
+    '  vec2 uv = (org + clamp(q, 0.5 / sz, 1.0 - 0.5 / sz) * sz) / vec2(512.0, 2048.0);',
     '  vec4 tx = texture2D(uAtlas, uv); if (tx.a < 0.5) discard;',
     '  float sh = 1.0; if (uShadowOn > 0.5) sh = shadowAt();',
     '  vec3 Ls = vCode < 0.5 ? vLs * mix(1.0 - uSunShadeK, 1.0, sh) : vLs;',
@@ -812,7 +814,7 @@
   ].join('\n');
   var SH_FS = 'precision mediump float; varying vec2 vUV; varying float vTile; varying float vBig; uniform sampler2D uAtlas;\n' +
     'void main(){ float t = floor(vTile + 0.5), sz = 16.0; vec2 org = vec2(mod(t, 32.0), floor(t / 32.0)) * 16.0;\n' +
-    '  vec2 uv = (org + clamp(vUV, 0.5 / sz, 1.0 - 0.5 / sz) * sz) / vec2(512.0, 1024.0); if (texture2D(uAtlas, uv).a < 0.5) discard; gl_FragColor = vec4(1.0); }';
+    '  vec2 uv = (org + clamp(vUV, 0.5 / sz, 1.0 - 0.5 / sz) * sz) / vec2(512.0, 2048.0); if (texture2D(uAtlas, uv).a < 0.5) discard; gl_FragColor = vec4(1.0); }';
 
   function compile(gl, vs, fs) {
     function sh(type, src) {
@@ -1294,7 +1296,7 @@
       'void main(){ vCol = aCol; vUV = aUV.xy / 16.0; float big = step(127.5, aUV.w); vTile = aUV.z + (aUV.w - big * 128.0) * 256.0; vCode = aLt.z; gl_Position = uVP * vec4(aPos.xyz / 16.0, 1.0); }';
     var fs = 'precision mediump float; varying vec4 vCol; varying vec2 vUV; varying float vTile; varying float vCode; uniform sampler2D uAtlas;\n' +
       'void main(){ float t = floor(vTile + 0.5), sz = 16.0; vec2 org = vec2(mod(t, 32.0), floor(t / 32.0)) * 16.0;\n' +
-      '  vec2 uv = (org + clamp(vUV, 0.5 / sz, 1.0 - 0.5 / sz) * sz) / vec2(512.0, 1024.0); vec4 tx = texture2D(uAtlas, uv); if (tx.a < 0.5) discard;\n' +
+      '  vec2 uv = (org + clamp(vUV, 0.5 / sz, 1.0 - 0.5 / sz) * sz) / vec2(512.0, 2048.0); vec4 tx = texture2D(uAtlas, uv); if (tx.a < 0.5) discard;\n' +
       '  float k = 1.0; if (vCode > 2.5 && vCode < 3.5) k = 1.0; else if (vCode > 4.5 && vCode < 5.5) k = 0.8; else if (vCode > 0.5 && vCode < 1.5) k = 0.6; else if (vCode > 6.5 && vCode < 7.5) k = 0.95; else if (vCode > 0.5) k = 0.5;\n' +
       '  gl_FragColor = vec4(min(tx.rgb * vCol.rgb * 2.0 * k, vec3(1.0)), 1.0); }';
     var prog;

@@ -34,7 +34,7 @@
     box(-0.5, 8, -2, 1, 4, 4, '#6a7a8a'), box(-1.5, 3.5, -12, 3, 3, 4, '#6a7a8a', 'T1'), box(-5, 4, -14, 10, 1, 3, '#6a7a8a', 'T1'),
     box(-6, 3, 0, 3, 1, 4, '#6a7a8a', 'W1'), box(3, 3, 0, 3, 1, 4, '#6a7a8a', 'W2'), box(-2.2, 5.5, 11, 0.3, 1, 1, EYE), box(1.9, 5.5, 11, 0.3, 1, 1, EYE)];
   MODELS.GLOW_SQUID = recolor(MODELS.SQUID, '#3a9aa0').map(function (p, i) { if (i % 3 === 0) { var q = Object.assign({}, p); q.c = [120, 240, 220]; return q; } return p; });
-  MODELS.OCELOT = recolor(MODELS.CAT, '#d8b050').map(function (p) { var q = Object.assign({}, p); delete q.tint; return q; })
+  MODELS.OCELOT = recolor(MODELS.CAT, '#d8b050').map(function (p, i) { var q = Object.assign({}, p); delete q.tint; if (i >= 9) q.c = MODELS.CAT[i].c.slice(); return q; })   // 目と鼻は猫の色のまま
     .concat([box(-1.5, 10.1, -3, 1, 0.3, 1, '#5a3a1a'), box(0.5, 10.1, 0, 1, 0.3, 1, '#5a3a1a'), box(-1, 10.1, 2, 1, 0.3, 1, '#5a3a1a'), box(-2.6, 8, -2, 0.3, 1, 1, '#5a3a1a'), box(2.3, 7.5, 1, 0.3, 1, 1, '#5a3a1a')]);
   MODELS.MULE = recolor(MODELS.DONKEY, '#5a3a24', true);
   MODELS.ZOMBIE_HORSE = recolor(MODELS.HORSE, '#5a7a4a', true);

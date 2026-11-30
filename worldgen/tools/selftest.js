@@ -729,6 +729,13 @@ function playGame(w) { var g = new WG.Game(nullView, w, nullUI); g.walker.remesh
   var boat = gw.mobs.spawn('BOAT', 3.5, 9, 3.5);
   for (i = 0; i < 60; i++) gw.tick();
   check(boat.y > 10.2 && boat.y < 11.2, 'ボート：水に沈まず、水面に浮かぶ（y ' + boat.y.toFixed(2) + '）');
+  // 生き物は 1 ブロックの段差をジャンプで越える（重力を動いたあとに掛けて、跳ぶ高さがプレイヤーと同じ 1.25 ブロック）
+  var sf = flatWorld(function (x, y, z) { return y <= 5 ? B.STONE : (y === 6 && x >= 10) ? B.STONE : 0; }), gs = playGame(sf);
+  gs.setMode('survival'); if (gs.setTime) gs.setTime(18000);
+  gs.walker.pos = [16.5, 7, 3.5]; gs.walker.prev = gs.walker.pos.slice();
+  var zs = gs.mobs.spawn('ZOMBIE', 4.5, 6, 3.5), peak = 0;
+  for (i = 0; i < 160; i++) { gs.tick(); gs.walker.pos = [16.5, 7, 3.5]; peak = Math.max(peak, zs.y); }
+  check(zs.y >= 6.99 && zs.x > 10, '生き物は 1 ブロックの段差をジャンプで登る（ゾンビ x ' + zs.x.toFixed(1) + '、y ' + zs.y.toFixed(2) + '）');
   // 鞍とニンジン付きの棒で豚に乗る
   g.mobs.list.length = 0;
   var pig = g.mobs.spawn('PIG', 20.5, 11, 20.5);

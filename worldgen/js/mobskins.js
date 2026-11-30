@@ -113,7 +113,8 @@
       var m = MAT[type] || 'SKIN', parts = MODELS[type];
       if (!Array.isArray(parts)) return;
       parts.forEach(function (pt, i) {
-        if (!pt || !pt.o || PART.has(pt.o)) return;
+        if (!pt || !pt.o) return;
+        if (PART.has(pt.o)) pt.o = pt.o.slice();   // ほかの生き物から写した部品（ヤマネコは猫から）は、首の向きや素材が混ざらないよう別にする
         var mat = typeof m === 'string' ? m : (m[i] || m.def);
         if (pt.wool) mat = 'WOOL';
         if (pt.saddle) mat = 'LEATHER';
@@ -124,16 +125,54 @@
         else if (Math.min(pt.s[0], pt.s[1], pt.s[2]) <= 0.6 && mat !== 'WOOL') mat = 'SKIN';   // 口・鼻・模様など薄い板はなめらかに
         PART.set(pt.o, { mat: mat, eye: eye, darkEye: eye && lum(pt.c) < 70, ofs: Math.floor(h2(i, type.length, 7) * 97) });
       });
+      joinLimbs(parts);
       markHead(type, parts);
     });
   }
+  // 手足：同じ動きの部品（腕と斧、脚と蹄、尾とひれ）をつながりでまとめ、いちばん大きい部品の付け根を共通の軸にする。
+  // 手足に貼りついた動かない飾り（腕の苔・つる）も、その手足といっしょに動かす。ばらばらの軸だと、振ったときに部品が外れて見える
+  var LIMB = /^(L1|L2|A|T1|T2|W1|W2)$/;
+  function touch(a, b, t) { for (var k = 0; k < 3; k++) if (a.o[k] > b.o[k] + b.s[k] + t || b.o[k] > a.o[k] + a.s[k] + t) return false; return true; }
+  function vol(p) { return p.s[0] * p.s[1] * p.s[2]; }
+  function joinLimbs(parts) {
+    var limbs = parts.filter(function (p) { return p && p.o && LIMB.test(p.sw || ''); });
+    if (!limbs.length) return;
+    // 動かない小さな飾りで、手足の中ほどに乗っているもの → その手足の動きに
+    parts.forEach(function (q) {
+      if (!q || !q.o || q.sw || q.wool || q.saddle || q.tame || q.only) return;
+      var c = [q.o[0] + q.s[0] / 2, q.o[1] + q.s[1] / 2, q.o[2] + q.s[2] / 2];
+      for (var i = 0; i < limbs.length; i++) {
+        var l = limbs[i];
+        if (vol(q) > vol(l) * 0.8 || l.sw.charAt(0) === 'T' || l.sw.charAt(0) === 'W') continue;
+        if (c[0] >= l.o[0] - 0.4 && c[0] <= l.o[0] + l.s[0] + 0.4 && c[1] >= l.o[1] && c[1] <= l.o[1] + l.s[1] - 0.3 && c[2] >= l.o[2] - 0.4 && c[2] <= l.o[2] + l.s[2] + 0.4) { q.sw = l.sw; break; }
+      }
+    });
+    // 同じ動きで触れ合う部品をひとまとまりに
+    var all = parts.filter(function (p) { return p && p.o && LIMB.test(p.sw || ''); }), seen = new Set();
+    all.forEach(function (p0) {
+      if (seen.has(p0)) return;
+      var grp = [p0]; seen.add(p0);
+      for (var k = 0; k < grp.length; k++) all.forEach(function (q) { if (!seen.has(q) && q.sw === p0.sw && touch(grp[k], q, 0.3)) { seen.add(q); grp.push(q); } });
+      if (grp.length < 2) return;
+      var top = function (p) { return p.o[1] + p.s[1]; };   // 付け根はいちばん上の部品（同じ高さなら大きい方）
+      var main = grp.reduce(function (a, b) { return top(b) > top(a) + 0.01 || (Math.abs(top(b) - top(a)) <= 0.01 && vol(b) > vol(a)) ? b : a; });
+      var piv = main.sw === 'A' ? [0, main.o[1] + main.s[1] - 2, 0] : [0, main.o[1] + main.s[1], main.o[2] + main.s[2] / 2];
+      grp.forEach(function (q) { q.piv = piv; });
+    });
+  }
   // 頭：目のある面をもつ箱（いちばん大きいもの）と、その近くの鼻・耳・角・目。首を軸に向きを変える
-  var NO_HEAD = { SLIME: 1, MAGMA_SLIME: 1, BOMBER: 1, END_DRAGON: 1, SQUID: 1, FISH: 1, EYE_FISH: 1, WAILER: 1, SHELL_GUARD: 1, ARMOR_STAND: 1, VEX: 1, TADPOLE: 1, NIGHT_RAY: 1 };
+  var NO_HEAD = { SLIME: 1, MAGMA_SLIME: 1, BOMBER: 1, END_DRAGON: 1, SQUID: 1, FISH: 1, COD: 1, EYE_FISH: 1, WAILER: 1, SHELL_GUARD: 1, ARMOR_STAND: 1, VEX: 1, TADPOLE: 1, NIGHT_RAY: 1 };
   function markHead(type, parts) {
     if (NO_HEAD[type]) return;
     // 目の候補：小さく薄い板（色は問わない。白目と黒目を重ねた目や、横向きの目も）
     var small = function (pt) { var q = pt.s; return Math.min(q[0], q[1], q[2]) <= 0.6 && Math.max(q[0], q[1], q[2]) <= 2.5; };
+    // 本当の目（小さく暗い板）を先に探し、なければ小さな板を目の候補にする（ヤマネコの斑点などを目と間違えない）
     var eyes = parts.filter(function (pt) { return pt && pt.o && (isEye(pt) || (small(pt) && pt.o[1] > 4)); });
+    if (eyes.length) {
+      // 顔は前（+z）にある。背中や脇腹の模様（ヤマネコの斑点など）は目の候補から外す
+      var front = Math.max.apply(null, eyes.map(function (pt) { return pt.o[2] + pt.s[2] / 2; }));
+      eyes = eyes.filter(function (pt) { return pt.o[2] + pt.s[2] / 2 > front - 4; });
+    }
     if (!eyes.length) return;
     var head = null, best = 0, total = 0;
     parts.forEach(function (pt) { if (pt && pt.o) total += pt.s[0] * pt.s[1] * pt.s[2]; });
@@ -146,14 +185,35 @@
       });
     });
     if (!head || best > total * 0.62) return;
-    var o = head.o, s = head.s, piv = [o[0] + s[0] / 2, o[1], o[2] + s[2] * 0.35];
+    var o = head.o, s = head.s, piv = [o[0] + s[0] / 2, o[1], o[2] + s[2] * 0.35], inHead = [];
+    var shared = !!(PART.get(head.o) && PART.get(head.o).piv);   // ほかの生き物と同じ部品を使っている（先に決まっている）
     parts.forEach(function (pt) {
       if (!pt || !pt.o || /^(L1|L2|A|W1|W2|T1|T2)$/.test(pt.sw || '')) return;
       var c = [pt.o[0] + pt.s[0] / 2, pt.o[1] + pt.s[1] / 2, pt.o[2] + pt.s[2] / 2];
       if (c[0] < o[0] - 1.5 || c[0] > o[0] + s[0] + 1.5 || c[1] < o[1] - 0.5 || c[1] > o[1] + s[1] + 4 || c[2] < o[2] - 1 || c[2] > o[2] + s[2] + 3) return;
       var info = PART.get(pt.o);
       if (info && !info.piv) info.piv = piv;
+      inHead.push(pt);
     });
+    if (shared) return;
+    // 首：頭と胴の間に首やたてがみがあると、頭だけ回すと首から外れて見える。
+    // 頭につながる部品のうち、胴より上で頭の側にあるもの（首・たてがみ・その上着）も頭といっしょに回し、軸は首の付け根にする
+    var body = null;
+    parts.forEach(function (pt) { if (pt && pt.o && !LIMB.test(pt.sw || '') && inHead.indexOf(pt) < 0 && (!body || vol(pt) > vol(body))) body = pt; });
+    if (!body) return;
+    var bc = [body.o[0] + body.s[0] / 2, body.o[1] + body.s[1] / 2, body.o[2] + body.s[2] / 2], hz = o[2] + s[2] / 2 - bc[2], hx = o[0] + s[0] / 2 - bc[0];
+    var neck = [], grp = inHead.slice();
+    for (var k = 0; k < grp.length; k++) parts.forEach(function (pt) {
+      if (!pt || !pt.o || pt === body || grp.indexOf(pt) >= 0 || LIMB.test(pt.sw || '') || vol(pt) > vol(body) * 0.5 || !touch(grp[k], pt, 0.3)) return;
+      var c = [pt.o[0] + pt.s[0] / 2, pt.o[1] + pt.s[1] / 2, pt.o[2] + pt.s[2] / 2];
+      if (c[1] <= bc[1] || (c[2] - bc[2]) * hz + (c[0] - bc[0]) * hx <= 0) return;   // 胴より上で、頭の側
+      if (pt.o[1] + pt.s[1] < o[1] - 0.01 && pt.o[1] > bc[1] + body.s[1] / 2 + 0.5) return;   // 胴の上に浮いた飾りは首ではない
+      grp.push(pt); neck.push(pt);
+    });
+    if (!neck.length) return;
+    var low = neck.reduce(function (a, b) { return b.o[1] < a.o[1] ? b : a; });
+    var npiv = [o[0] + s[0] / 2, Math.max(low.o[1], body.o[1] + body.s[1] - 2), low.o[2] + low.s[2] / 2];
+    grp.forEach(function (pt) { var f = PART.get(pt.o); if (f) f.piv = npiv; });
   }
   // 頭の向き：8 ブロック以内のプレイヤーを見る。いなければ、ときどきあたりを見回す
   function updateLook(g, m) {
@@ -180,6 +240,106 @@
     [[[0, 1, 0], [0, 1, 1], [0, 0, 1], [0, 0, 0]], 0.66, 2],
     [[[1, 1, 1], [1, 1, 0], [1, 0, 0], [1, 0, 1]], 0.86, 2]
   ], TRI = [0, 1, 2, 0, 2, 3], WHITE = [255, 255, 255];
+  // ---------------- 面ごとの絵：箱の面の大きさにぴったりの絵を描いて、見た目の大きな画像に詰める ----------------
+  // ・ふち：上と左は明るく、下と右は暗い 1 ドット（ドット絵の立体感。小さな面は弱く）
+  // ・素材ごとに面に合わせた模様（毛は上から流れ、服は縦のしわと縫い目、羽は段に重なる、骨は節とひび など）
+  // ・濃淡は 6 段に分けて、くっきりしたドットに
+  // 同じ素材・同じ大きさの面は 1 つの絵を使い回す。絵は 16×16 の区画に棚のように詰める
+  var FACE_PAT = {
+    FUR: function (i, j, W, H, sd) {
+      var strand = h2(i, sd, 3), len = 2 + Math.floor(h2(i, sd, 4) * 3), ph = Math.floor(h2(i, sd, 5) * len);
+      var tip = ((j + ph) % len === len - 1) ? -0.1 : 0;
+      return 0.8 + 0.1 * strand + 0.06 * vnoise(i, j, 4, sd) + tip - 0.05 * (j / Math.max(1, H - 1));
+    },
+    SKIN: function (i, j, W, H, sd) { return 0.86 + 0.07 * vnoise(i, j, 4, sd) + (h2(i, j, sd + 1) < 0.05 ? -0.07 : 0) + (h2(i, j, sd + 2) < 0.04 ? 0.05 : 0); },
+    CLOTH: function (i, j, W, H, sd) {
+      var fold = ((i + Math.floor(h2(j >> 2, sd, 6) * 2)) % 4), f = fold === 0 ? -0.09 : fold === 1 ? 0.05 : 0;
+      var seam = (H > 6 && j === Math.floor(H * 0.55)) ? -0.08 : 0;
+      return 0.84 + 0.04 * ((i ^ j) & 1) + f + seam + 0.04 * h2(i, j, sd);
+    },
+    FEATHER: function (i, j, W, H, sd) {
+      var row = Math.floor(j / 3), k = j % 3, sh = ((i + row * 2) % 4);
+      return 0.8 + (k === 0 ? 0.1 : k === 2 ? -0.08 : 0) + (sh === 0 ? -0.06 : 0) + 0.04 * h2(i, j, sd);
+    },
+    BONE: function (i, j, W, H, sd) {
+      var node = (H > 5 && (j === 0 || j === H - 1)) ? 0.06 : 0, crack = h2(i >> 1, j, sd) < 0.06 ? -0.2 : 0;
+      return 0.86 + 0.07 * vnoise(i, j, 8, sd) + node + crack;
+    },
+    WOOL: function (i, j, W, H, sd) {
+      var cx = (i & ~2) + 1 + ((j >> 1) & 1), d = Math.hypot(i - cx, (j % 2) - 0.5);
+      return 0.74 + 0.22 * Math.max(0, 1 - d / 1.8) + 0.05 * h2(i, j, sd);
+    },
+    SCALE: function (i, j, W, H, sd) { var row = j >> 1, cx = ((i + row) & 1) - 0.5, cy = (j & 1) - 1, d = Math.hypot(cx, cy); return 0.72 + 0.22 * clamp(1 - d / 1.6) + 0.04 * h2(i, j, sd); },
+    CHITIN: function (i, j, W, H, sd) { var plate = (j % 3 === 2) ? -0.14 : (j % 3 === 0 ? 0.08 : 0); return 0.76 + plate + 0.08 * vnoise(i, j, 4, sd) + ((i + j) % 5 === 0 ? 0.08 : 0); },
+    METAL: function (i, j, W, H, sd) {
+      var seam = ((i % 6 === 5) || (j % 6 === 5)) ? -0.14 : 0, rivet = (i % 6 === 1 && j % 6 === 1) ? 0.14 : 0;
+      return 0.84 + 0.05 * vnoise(i, j, 4, sd) + seam + rivet - (h2(i, j, sd) < 0.05 ? 0.1 : 0);
+    },
+    HIDE: function (i, j, W, H, sd) { return 0.76 + 0.16 * vnoise(i, j, 3, sd) + (h2(i, j, sd + 3) < 0.08 ? -0.1 : 0); },
+    WOOD: function (i, j, W, H, sd) { return 0.8 + 0.08 * Math.sin((i + vnoise(i, j, 8, sd) * 5) * 1.6) + 0.05 * h2(i, j, sd) + (j % 5 === 4 && h2(i, j, sd + 1) < 0.3 ? -0.08 : 0); },
+    LEATHER: function (i, j, W, H, sd) { return 0.8 + 0.1 * vnoise(i, j, 4, sd) + ((i === 1 || i === W - 2) && W > 4 && j % 2 === 0 ? -0.14 : 0); }
+  };
+  function shadeQ(v) { return Math.round(v * 24) / 24; }   // 24 段（色を掛ける前の濃さ）
+  function facePixels(mat, W, H, kind, sd) {
+    var P = FACE_PAT[mat], src = T[mat], out = [], sum = 0;
+    for (var j = 0; j < H; j++) for (var i = 0; i < W; i++) {
+      var v = P ? P(i, j, W, H, sd) : null, rgb;
+      if (v == null) { var q = (((j + sd) & 15) * 16 + ((i + sd * 3) & 15)) * 4; rgb = [src[q] / 255, src[q + 1] / 255, src[q + 2] / 255]; }
+      else rgb = Array.isArray(v) ? v : [v, v, v];
+      // ふちの明暗
+      var k = 1, big = W >= 4 && H >= 4, mid = W >= 3 && H >= 3;
+      if (kind === 'S') {
+        if (j === 0 && H >= 3) k *= big ? 1.13 : 1.07;
+        if (j === H - 1 && H >= 3) k *= big ? 0.8 : 0.88;
+        if (i === 0 && W >= 3) k *= big ? 1.04 : 1.02;
+        if (i === W - 1 && W >= 3) k *= big ? 0.9 : 0.94;
+      } else if (mid) {
+        if (i === 0 || j === 0) k *= 1.06;
+        if (i === W - 1 || j === H - 1) k *= 0.86;
+      }
+      rgb = [shadeQ(rgb[0] * k), shadeQ(rgb[1] * k), shadeQ(rgb[2] * k)];
+      sum += rgb[0] * 0.3 + rgb[1] * 0.55 + rgb[2] * 0.15;
+      out.push(rgb);
+    }
+    return { px: out, mean: sum / (W * H) };
+  }
+  var FACE_MAP = null;   // 'MAT:W:H:kind' → { name, x, y, gain }
+  function faceDims(fi, s) { var w = fi === 0 || fi === 1 ? s[0] : fi < 4 ? s[0] : s[2], hh = fi === 0 || fi === 1 ? s[2] : s[1]; return [w, hh]; }
+  function faceKey(mat, s, fi) { var d = faceDims(fi, s); return mat + ':' + Math.max(1, Math.min(16, Math.round(d[0]))) + ':' + Math.max(1, Math.min(16, Math.round(d[1]))) + ':' + (fi < 2 ? 'T' : 'S'); }
+  function packFaces() {
+    if (!built) build();
+    FACE_MAP = {};
+    var want = {};
+    Object.keys(MODELS).forEach(function (type) {
+      var parts = MODELS[type]; if (!Array.isArray(parts)) return;
+      parts.forEach(function (pt) {
+        var info = pt && pt.o && PART.get(pt.o); if (!info || info.eye) return;
+        for (var fi = 0; fi < 6; fi++) want[faceKey(info.mat, pt.s, fi)] = 1;
+      });
+    });
+    ['SKIN', 'CLOTH', 'LEATHER', 'WOOD', 'METAL'].forEach(function (m) { for (var w = 1; w <= 8; w++) for (var hh = 1; hh <= 12; hh++) { want[m + ':' + w + ':' + hh + ':S'] = 1; } });   // 鎧立ての飾り・自分の体など
+    var keys = Object.keys(want).map(function (k) { var a = k.split(':'); return { k: k, mat: a[0], W: +a[1], H: +a[2], kind: a[3] }; });
+    keys.sort(function (a, b) { return b.H - a.H || b.W - a.W; });
+    // 棚に詰める：16×16 の区画ごとに、高さの近いものを横に並べる
+    var tiles = [], cur = null;
+    keys.forEach(function (r) {
+      if (!cur || cur.x + r.W > 16) {
+        if (cur && cur.y + cur.rowH + r.H <= 16) { cur.y += cur.rowH; cur.x = 0; cur.rowH = 0; }
+        else { cur = { px: new Uint8Array(1024), x: 0, y: 0, rowH: 0, name: 'MOBF_' + tiles.length }; tiles.push(cur); }
+      }
+      if (cur.y + r.H > 16) { cur = { px: new Uint8Array(1024), x: 0, y: 0, rowH: 0, name: 'MOBF_' + tiles.length }; tiles.push(cur); }
+      var fp = facePixels(r.mat, r.W, r.H, r.kind, (r.W * 7 + r.H * 13 + r.mat.length * 5) & 15);
+      for (var j = 0; j < r.H; j++) for (var i = 0; i < r.W; i++) {
+        var c = fp.px[j * r.W + i], o = ((cur.y + j) * 16 + cur.x + i) * 4;
+        cur.px[o] = Math.round(clamp(c[0]) * 255); cur.px[o + 1] = Math.round(clamp(c[1]) * 255); cur.px[o + 2] = Math.round(clamp(c[2]) * 255); cur.px[o + 3] = 255;
+      }
+      FACE_MAP[r.k] = { name: cur.name, x: cur.x, y: cur.y, gain: Math.min(1.35, 0.95 / Math.max(0.3, fp.mean)) };
+      cur.x += r.W; cur.rowH = Math.max(cur.rowH, r.H);
+    });
+    tiles.forEach(function (t) { for (var q = 3; q < 1024; q += 4) if (!t.px[q]) { t.px[q - 3] = t.px[q - 2] = t.px[q - 1] = 200; t.px[q] = 255; } WG.EXTRA_TILES[t.name] = t.px; });
+    WG.MOB_FACE_TILES = tiles.length;
+  }
+  (WG.ATLAS_HOOKS = WG.ATLAS_HOOKS || []).push(packFaces);
   WG.mobTexturedBox = function () { return texturedBox.apply(null, arguments); };   // 自分の体も同じ模様で描く（js/selfview.js）
   function texturedBox(bt, o, s, tf, c, info) {
     var tileId = WG.extraTile('MOB_' + info.mat);
@@ -191,12 +351,18 @@
       if (F[2] === 2) w = s[2];
       var uw = Math.max(1, Math.min(16, w * k)), vh = Math.max(1, Math.min(16, hh * k));
       var ou = info.eye ? 0 : (info.ofs + fi * 5) % Math.max(1, Math.floor(17 - uw)), ov = info.eye ? 0 : (info.ofs * 3 + fi * 7) % Math.max(1, Math.floor(17 - vh));
+      var tid = tileId, fcol = col, fm = !info.eye && FACE_MAP && FACE_MAP[faceKey(info.mat, s, fi)];
+      if (fm && WG.extraTile(fm.name) != null) {
+        // 面にぴったりの絵（ふちの明暗つき）
+        tid = WG.extraTile(fm.name); ou = fm.x; ov = fm.y; uw = Math.max(1, Math.min(16, Math.round(w))); vh = Math.max(1, Math.min(16, Math.round(hh)));
+        fcol = [c[0] * fm.gain, c[1] * fm.gain, c[2] * fm.gain];
+      }
       var U = [[ou, ov], [ou + uw, ov], [ou + uw, ov + vh], [ou, ov + vh]], C = F[0];
       for (var t = 0; t < 6; t++) {
         var q = TRI[t], p = C[q], lx = o[0] + p[0] * s[0], ly = o[1] + p[1] * s[1], lz = o[2] + p[2] * s[2], P = tf(lx, ly, lz);
         // 面の上ほど明るく（横の面）、体の下の方ほど少し暗く（足元の陰）
         var g = (F[2] ? 0.84 + 0.16 * p[1] : 1) * (0.88 + 0.12 * Math.min(1, ly / 6));
-        bt.v(P[0], P[1], P[2], col, F[1] * g, U[q][0], U[q][1], tileId);
+        bt.v(P[0], P[1], P[2], fcol, F[1] * g, U[q][0], U[q][1], tid);
       }
     }
     return true;

@@ -559,9 +559,7 @@
   Mobs.prototype.physics = function (m, T) {
     var w = this.game.walker, wd = this.world;
     var inWater = WG.isWater(wd.block(Math.floor(m.x), Math.floor(m.y + mh(m) * 0.4), Math.floor(m.z)));
-    if (T.flies) { /* 飛ぶ生き物は落ちない */ }
-    else if (T.swims && inWater) { m.vy *= 0.9; }
-    else if (inWater) { m.vy += 0.04; m.vy *= 0.8; } else { m.vy -= 0.08; }
+    // 重力は動いたあとに掛ける（プレイヤーと同じ。先に掛けるとジャンプが 0.85 ブロックしか上がらず、1 段の段差を越えられない）
     var b = box3(m), ry = m.vy, rx = m.vx, rz = m.vz;
     var dy = w.clip(b, 1, m.vy); b[1] += dy; b[4] += dy;
     var dx = w.clip(b, 0, m.vx); b[0] += dx; b[3] += dx;
@@ -572,6 +570,9 @@
     if (Math.abs(dx - rx) > 1e-9) m.vx = 0;
     if (Math.abs(dz - rz) > 1e-9) m.vz = 0;
     m.x = (b[0] + b[3]) / 2; m.y = b[1]; m.z = (b[2] + b[5]) / 2;
+    if (T.flies) { /* 飛ぶ生き物は落ちない */ }
+    else if (T.swims && inWater) { m.vy *= 0.9; }
+    else if (inWater) { m.vy += 0.04; m.vy *= 0.8; } else { m.vy -= 0.08; }
     if (T.climbs && m.collided) m.vy = 0.2;   // クモは壁を登る
     var f = T.flies || (T.swims && inWater) ? 0.92 : m.ground ? 0.546 : inWater ? 0.8 : 0.91;
     m.vx *= f; m.vz *= f;
@@ -854,7 +855,7 @@
         if (m.type === 'GOLEM' && m.ai.swing > 0 && pi >= 4 && pi <= 5) { pt = Object.assign({}, pt, { sw: 'A' }); }
         var ang = pt.sw === 'L1' ? swing : pt.sw === 'L2' ? -swing : pt.sw === 'A' ? -Math.PI / 2 + swing * 0.15 : pt.sw === 'T1' ? sway : pt.sw === 'T2' ? -sway : 0;
         var wing = pt.sw === 'W1' ? flap : pt.sw === 'W2' ? -flap : 0, wpx = pt.sw === 'W1' ? -1.5 : 1.5;
-        var piv = pt.sw === 'A' ? [0, pt.o[1] + pt.s[1] - 2, 0] : [0, pt.o[1] + pt.s[1], pt.o[2] + pt.s[2] / 2];
+        var piv = pt.piv || (pt.sw === 'A' ? [0, pt.o[1] + pt.s[1] - 2, 0] : [0, pt.o[1] + pt.s[1], pt.o[2] + pt.s[2] / 2]);   // pt.piv：同じ手足の部品は同じ軸で回す（js/mobskins.js）
         cube(bt, pt.o, pt.s, function (lx, ly, lz) {
           // 脚・腕を振る（左右の軸のまわり）
           if (ang) { var yy = ly - piv[1], zz = lz - piv[2]; ly = piv[1] + yy * Math.cos(ang) - zz * Math.sin(ang); lz = piv[2] + yy * Math.sin(ang) + zz * Math.cos(ang); }
