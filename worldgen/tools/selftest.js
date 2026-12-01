@@ -1325,10 +1325,12 @@ function playGame(w) { var g = new WG.Game(nullView, w, nullUI); g.walker.remesh
   g.setWeather('thunder', 0);
   var dark = g.sky ? g.sky() : null;
   w.setBlock(0, 11, 0, B.OXIDIZED_COPPER); w.setBlock(0, 12, 0, B.LIGHTNING_ROD); w.rods = new Set(['0,12,0']); w.setBlock(1, 12, 0, B.REDSTONE_LAMP); run(g, 2);
-  g.walker.pos = [4.5, 11, 4.5]; var R1 = Math.random; Math.random = function () { return 0.5; }; g.lightningNear(); Math.random = R1; g.walker.pos = [40.5, 11, 40.5];
+  var strike = g.lightningNear; g.lightningNear = function () {};   // 確かめている間は、自然の雷を落とさない（まれに避雷針や火の結果が変わるため）
+  g.walker.pos = [4.5, 11, 4.5]; var R1 = Math.random; Math.random = function () { return 0.5; }; strike.call(g); Math.random = R1; g.walker.pos = [40.5, 11, 40.5];
   var rodHit = w.block(0, 12, 0) === B.LIGHTNING_ROD_ON;
   run(g, 3); var lampOn = w.block(1, 12, 0) === B.REDSTONE_LAMP_ON, copperOK = w.block(0, 11, 0) === B.COPPER_BLOCK, noFire = !Array.from(w.fires ? w.fires.keys() : []).length;
   run(g, 20); var rodOff = w.block(0, 12, 0) === B.LIGHTNING_ROD && w.block(1, 12, 0) === B.REDSTONE_LAMP;
+  delete g.lightningNear;
   check(rodHit && lampOn && copperOK && noFire && rodOff && g.rainLv === 1 && dark && dark.dark >= 5,
     '雷雨にすると空が暗くなり、近くの雷は避雷針に落ちる（動力 15 でランプが点き、下の銅の錆が落ち、火は出ない）');
   // 2) 地面に落ちると火が付き、近くのプレイヤーは傷つく。雨は火を消す
