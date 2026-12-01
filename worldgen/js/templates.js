@@ -162,12 +162,15 @@
     var wd = game.world, mobs = game.mobs;
     if (!mobs || wd.template !== 'mobs' || wd.mobsPlaced) return;
     if (mobs.list.some(function (m) { return m.pinned; })) { wd.mobsPlaced = true; return; }
+    mobs._swap = true;   // 騎乗（クモに骸骨・鶏に子ゾンビ）や、ゾンビ村人への入れかえをしない
+    try {
     mobLayout().forEach(function (p) {
       var m = mobs.spawn(p.type, p.x, FLOOR + 1, p.z);
       if (!m) return;
       m.pinned = true; m.pin = [m.x, m.y, m.z, 0]; m.yaw = m.pyaw = 0;
       m.baby = 0; m.angry = false;
     });
+    } finally { mobs._swap = false; }
     wd.mobsPlaced = true;
   }
   var Game = WG.Game;
