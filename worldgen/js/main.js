@@ -684,6 +684,34 @@
     syncUI(); refresh();
   };
   $('seed').onkeydown = function (e) { if (e.key === 'Enter') $('apply').onclick(); };
+  // ---------------- テンプレート（js/templates.js） ----------------
+  (function () {
+    var sel = $('tplSel'); if (!sel || !WG.WORLD_TEMPLATES) return;
+    Object.keys(WG.TEMPLATE_GROUPS).forEach(function (gk) {
+      var og = document.createElement('optgroup'); og.label = WG.TEMPLATE_GROUPS[gk];
+      WG.WORLD_TEMPLATES.forEach(function (t, i) { if (t.group !== gk) return; var o = document.createElement('option'); o.value = i; o.textContent = t.name; og.appendChild(o); });
+      sel.appendChild(og);
+    });
+    $('tplGo').onclick = function () { WG.openTemplate(+sel.value); };
+  })();
+  WG.openTemplate = function (i) {
+    var t = WG.WORLD_TEMPLATES[i]; if (!t) return;
+    stopWalk();
+    state.seed = t.seed; $('seed').value = t.seed;
+    player = new WG.Player();
+    tileCache.clear(); texCache.clear(); lastVolKey = '';
+    state.dim = t.dim; state.cx = t.x; state.cz = t.z; $('cx').value = t.x; $('cz').value = t.z;
+    var pose = WG.templatePose(t, world());
+    gameMode = pose.mode; state.mode = 'walk';
+    syncUI(); startWalk();
+    if (game) {
+      walker.pos = pose.pos.slice(); walker.prev = pose.pos.slice(); walker.vel = [0, 0, 0];
+      walker.yaw = pose.yaw; walker.pitch = pose.pitch; if (pose.fly && walker.canFly !== false) walker.flying = true;
+      if (game.setTime) game.setTime(6000);
+    }
+    syncUI(); refresh();
+    if (gameUI.toast) gameUI.toast('テンプレート：' + t.name);
+  };
   $('dims').onclick = function (e) {
     var v = e.target.dataset && e.target.dataset.v;
     if (!v || v === state.dim) return;

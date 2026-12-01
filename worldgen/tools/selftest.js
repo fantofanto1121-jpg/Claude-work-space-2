@@ -2062,5 +2062,29 @@ console.log('\n仕上げ 2');
   check(z1.hp < h && lucky > base * 1.4, '速い矢も生き物をすり抜けない、幸運の効果で釣りの宝が増える（2000 回で ' + base + ' → ' + lucky + '）');
 })();
 
+// ---- ワールドのテンプレート（js/templates.js） ----
+(function () {
+  var wb = new WG.World('検証:全ブロック', 'overworld'), miss = 0, n = 0;
+  for (var id = 1; id < WG.BLOCKS.length; id++) {
+    var i = id - 1, x = (i % 40) * 2, z = Math.floor(i / 40) * 2;
+    if (wb.block(x, 64, z) !== id) miss++; n++;
+  }
+  check(wb.template === 'blocks' && miss === 0 && wb.block(1, 64, 0) === 0 && wb.block(0, 63, 0) !== 0,
+    'テンプレート「すべてのブロック」：' + n + ' 種類のブロック（状態ごと）を 2 マスおきに 1 つずつ並べる（違う所 ' + miss + '）');
+  var wm = new WG.World('検証:全モブ', 'overworld'), gm = playGame(wm);
+  gm.walker.pos = [0.5, 64, 0.5];
+  WG.templatePlaceMobs(gm);
+  var types = {}, start = gm.mobs.list.map(function (m) { types[m.type] = 1; return [m.x, m.y, m.z]; });
+  var zb = gm.mobs.list.filter(function (m) { return m.type === 'ZOMBIE'; })[0];
+  var hp0 = zb ? zb.hp : 0; if (zb) gm.mobs.hurt(zb, 3, [zb.x - 1, zb.z]); var hp1 = zb ? zb.hp : 0;
+  for (var t = 0; t < 200; t++) gm.tick();
+  var moved = gm.mobs.list.filter(function (m, k) { return Math.hypot(m.x - start[k][0], m.y - start[k][1], m.z - start[k][2]) > 1e-6; }).length;
+  var want = WG.MOB_ORDER.filter(function (k) { return WG.MOB_MODELS[k]; }).length;
+  check(start.length === want && gm.mobs.list.length === start.length && moved === 0 && hp1 < hp0,
+    'テンプレート「すべてのモブ」：' + start.length + ' 種類（魚は出すたびに種類が変わる）を並べ、10 秒たっても動かず・消えず（動いた ' + moved + '）、叩くと体力は減る');
+  var wt = new WG.World('7', 'overworld');
+  check(!wt.template && WG.WORLD_TEMPLATES.length >= 25, 'テンプレートは ' + WG.WORLD_TEMPLATES.length + ' 個（自然・建造物・検証用）。ふつうのシードはふつうの生成のまま');
+})();
+
 console.log('\n' + (failed ? failed + ' 件の確認に失敗しました' : 'すべての確認に通りました'));
 process.exit(failed ? 1 : 0);
