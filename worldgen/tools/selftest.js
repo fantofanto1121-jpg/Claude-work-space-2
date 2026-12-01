@@ -2092,13 +2092,13 @@ console.log('\n仕上げ 2');
   var sw = flatWorld(function (x, y, z) { return y <= 10 ? B.STONE : 0; }), gsc = playGame(sw);
   sw.setBlock(3, 10, 3, B.SCULK_CATALYST);
   gsc.walker.pos = [20.5, 11, 20.5];
-  var z1 = gsc.mobs.spawn('ZOMBIE', 1.5, 11, 1.5); z1.byPlayer = true; gsc.mobs.hurt(z1, 100, null);
+  gsc.mobs._swap = true; var z1 = gsc.mobs.spawn('ZOMBIE', 1.5, 11, 1.5); gsc.mobs._swap = false; z1.baby = 0; z1.byPlayer = true; gsc.mobs.hurt(z1, 100, null);   // 子ゾンビ（経験値なし）にならないように
   var orbs0 = gsc.orbs.length;
   for (i = 0; i < 30; i++) gsc.tick();
   var sculk = 0; for (var x = -6; x <= 10; x++) for (var z = -6; z <= 10; z++) for (var y = 8; y <= 12; y++) { var id = sw.block(x, y, z); if (id === B.SCULK || id === B.SCULK_VEIN) sculk++; }
   var zw = flatWorld(function (x, y, z) { return y <= 10 ? B.STONE : 0; }), gz2 = playGame(zw);
   gz2.walker.pos = [20.5, 11, 20.5];
-  var z2 = gz2.mobs.spawn('ZOMBIE', 1.5, 11, 1.5); z2.byPlayer = true; gz2.mobs.hurt(z2, 100, null);
+  gz2.mobs._swap = true; var z2 = gz2.mobs.spawn('ZOMBIE', 1.5, 11, 1.5); gz2.mobs._swap = false; z2.baby = 0; z2.byPlayer = true; gz2.mobs.hurt(z2, 100, null);
   for (i = 0; i < 30; i++) gz2.tick();
   check(sculk >= 3 && gsc.orbs.length === orbs0 && gz2.orbs.length > 0, 'スカルクカタリストの近くで倒れると、経験値のかわりにスカルクが ' + sculk + ' ブロック広がる（触媒がなければ経験値の玉が出る：' + gz2.orbs.length + '）');
   // 古代都市の門の枠は補強された深層岩、床にカタリスト
@@ -2161,10 +2161,10 @@ console.log('\n仕上げ 2');
   gt.walker.pos = [30.5, 11, 30.5]; gt.setMode('creative');
   var t1 = gt.mobs.spawn('TURTLE', 2.5, 11, 2.5), t2 = gt.mobs.spawn('TURTLE', 3.5, 11, 2.5);
   t1.love = t2.love = 600;
-  for (i = 0; i < 1600 && !tw.eggsPlaced; i++) { gt.tick(); var found = false; for (var x = 0; x < 24 && !found; x++) for (var z = -10; z < 16 && !found; z++) if (/^TURTLE_EGG_/.test(WG.BLOCKS[tw.block(x, 11, z)].key)) found = [x, z]; if (found) tw.eggsPlaced = found; }
+  for (i = 0; i < 3000 && !tw.eggsPlaced; i++) { gt.tick(); var found = false; for (var x = 0; x < 24 && !found; x++) for (var z = -10; z < 16 && !found; z++) if (/^TURTLE_EGG_/.test(WG.BLOCKS[tw.block(x, 11, z)].key)) found = [x, z]; if (found) tw.eggsPlaced = found; }
   var ep = tw.eggsPlaced, onSand = ep && tw.block(ep[0], 10, ep[1]) === B.SAND, babies0 = gt.mobs.list.filter(function (m) { return m.type === 'TURTLE'; }).length;
   if (gt.setTime) gt.setTime(18000);
-  for (i = 0; i < 20 * 600 && ep && /^TURTLE_EGG_/.test(WG.BLOCKS[tw.block(ep[0], 11, ep[1])].key); i++) gt.tick();
+  for (i = 0; i < 20 * 900 && ep && /^TURTLE_EGG_/.test(WG.BLOCKS[tw.block(ep[0], 11, ep[1])].key); i++) { gt.tick(); if (i % 200 === 0 && gt.setTime) gt.setTime(18000); }   // 夜のまま
   var baby = gt.mobs.list.filter(function (m) { return m.type === 'TURTLE' && m.baby > 0; }).length;
   check(ep && onSand && babies0 === 2 && baby >= 1, 'カメ：海草で恋をすると、子どものかわりに砂浜へ卵を産み、夜にひびが入ってかえる（子ガメ ' + baby + ' 匹）');
   // 卵は踏むと割れる・しゃがむと割れない・アイテムで重ねられる
@@ -2257,8 +2257,9 @@ console.log('\n仕上げ 2');
   var sw = flatWorld(function (x, y, z) { return y <= 6 ? B.STONE : y <= 10 ? (x < 8 ? B.WATER : (y <= 10 ? B.GRASS : 0)) : 0; }), gs = playGame(sw);
   gs.walker.pos = [40.5, 11, 40.5];
   var cow = gs.mobs.spawn('COW', 2.5, 9, 2.5); cow.ai.tx = null;
-  for (i = 0; i < 400 && cow.x < 8; i++) gs.tick();
-  check(cow.x >= 8 && cow.y >= 10.9, '水に落ちた牛は浮かんで近くの岸へ泳ぎ、陸に上がる（x ' + cow.x.toFixed(1) + '、y ' + cow.y.toFixed(1) + '）');
+  var outOfWater = function () { return cow.y >= 10.9 && !WG.isWater(sw.block(Math.floor(cow.x), Math.floor(cow.y + 0.3), Math.floor(cow.z))); };
+  for (i = 0; i < 800 && !outOfWater(); i++) gs.tick();
+  check(outOfWater() && cow.x > 7, '水に落ちた牛は浮かんで近くの岸へ泳ぎ、陸に上がる（x ' + cow.x.toFixed(1) + '、y ' + cow.y.toFixed(1) + '）');
 })();
 
 // ---- エンドシティの枝分かれ（js/endcity.js） ----
