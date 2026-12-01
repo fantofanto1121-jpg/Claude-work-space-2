@@ -40,7 +40,7 @@
       furnaces: mapToArr(wd.furnaces).map(function (e) { return [e[0], { slots: e[1].slots, burn: e[1].burn, burnMax: e[1].burnMax, cook: e[1].cook }]; }),
       brewing: mapToArr(wd.brewing).map(function (e) { return [e[0], { slots: e[1].slots, fuel: e[1].fuel, time: e[1].time }]; }),
       spawners: mapToArr(wd.spawners), fires: mapToArr(wd.fires), spawn: wd.spawn || null, campfires: mapToArr(wd.campfires),
-      signs: mapToArr(wd.signs), frames: mapToArr(wd.frames), paintings: mapToArr(wd.paintings), banners: mapToArr(wd.banners), beacons: mapToArr(wd.beacons),
+      eggs: mapToArr(wd.eggs), signs: mapToArr(wd.signs), frames: mapToArr(wd.frames), paintings: mapToArr(wd.paintings), banners: mapToArr(wd.banners), beacons: mapToArr(wd.beacons),
       boxes: mapToArr(wd.boxes), trapClosed: mapToArr(wd.trapClosed), hives: mapToArr(wd.hives), jukeboxes: mapToArr(wd.jukeboxes), weather: wd.weather || null, rods: wd.rods ? Array.from(wd.rods) : [], rodPow: mapToArr(wd.rodPow), trials: mapToArr(wd.trials), vaultUsed: wd.vaultUsed ? Array.from(wd.vaultUsed) : [], conduits: wd.conduits ? Array.from(wd.conduits) : [], warning: wd.warning || 0, dragonDead: !!wd.dragonDead,
       // 毎刻動かすものの場所（ホッパー・コンパレーター・日照センサー）、点火した TNT、堆肥の出来上がり待ち
       hoppers: wd.hoppers ? Array.from(wd.hoppers) : [], comparators: wd.comparators ? Array.from(wd.comparators) : [], daylights: wd.daylights ? Array.from(wd.daylights) : [],
@@ -63,7 +63,7 @@
     wd.furnaces = new Map((s.furnaces || []).map(function (e) { return [e[0], Object.assign(new WG.Craft.Furnace(), e[1])]; }));
     wd.brewing = new Map((s.brewing || []).map(function (e) { return [e[0], Object.assign(new WG.BrewingStand(), e[1])]; }));
     wd.spawners = new Map(s.spawners || []); wd.fires = new Map(s.fires || []); if (s.spawn) wd.spawn = s.spawn; wd.campfires = new Map(s.campfires || []); wd.dragonDead = !!s.dragonDead;
-    ['signs', 'frames', 'paintings', 'banners', 'beacons', 'boxes', 'trapClosed', 'hives', 'jukeboxes', 'rodPow', 'trials'].forEach(function (k) { wd[k] = new Map(s[k] || []); });
+    ['eggs', 'signs', 'frames', 'paintings', 'banners', 'beacons', 'boxes', 'trapClosed', 'hives', 'jukeboxes', 'rodPow', 'trials'].forEach(function (k) { wd[k] = new Map(s[k] || []); });
     wd.vaultUsed = new Set(s.vaultUsed || []); wd.conduits = new Set(s.conduits || []); wd.warning = s.warning || 0;
     if (s.weather) wd.weather = s.weather; wd.rods = new Set(s.rods || []);
     ['hoppers', 'comparators', 'daylights'].forEach(function (k) { wd[k] = new Set(s[k] || []); });

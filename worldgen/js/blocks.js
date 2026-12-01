@@ -470,6 +470,10 @@
     ['SMOOTH_QUARTZ', 'なめらかなクォーツ', '#ece6de', 'solid'], ['HONEYCOMB_BLOCK', 'ハニカムブロック', '#e4a030', 'solid'], ['DRIED_KELP_BLOCK', '乾燥した昆布ブロック', '#3a4a2a', 'solid'],
     ['REINFORCED_DEEPSLATE', '補強された深層岩', '#4c524e', 'solid'], ['CHISELED_COPPER', '模様入りの銅', '#b86a4a', 'solid'],
     ['SCULK_CATALYST', 'スカルクカタリスト', '#2a3a3a', 'solid'], ['SCULK_VEIN', 'スカルクの脈', '#0e3a42', 'carpet']);
+  // ロードマップ 第 23 段階：卵（カメの卵 1〜4 個 × かえる段階 0〜2、カエルの卵、大鼻獣の卵 0〜2）
+  for (var te = 1; te <= 4; te++) for (var ts = 0; ts <= 2; ts++) { DEF.push(['TURTLE_EGG_' + te + '_' + ts, 'カメの卵', '#e8e4cc', 'tegg']); if (te > 1) ALIAS['TURTLE_EGG_' + te + '_' + ts] = 'TURTLE_EGG_1_' + ts; }
+  DEF.push(['FROGSPAWN', 'カエルの卵', '#6a6a5a', 'lily']);
+  for (var se = 0; se <= 2; se++) DEF.push(['SNIFFER_EGG_' + se, '大鼻獣の卵', '#a84a32', 'egg']);
 
   WG.WOOL_COLORS = WOOL_COLORS;
   WG.SHAPE_MATS = SHAPE_MATS; WG.WOODS = WOODS;
@@ -631,7 +635,7 @@
     COLLIDE[b.id] = k === 'solid' ? 1 : k === 'bed' ? 9 / 16 : k === 'farm' ? 15 / 16 : k === 'stairs' ? 1 : k === 'fence' ? 1.5 :
       k === 'slab' ? (/_TOP$/.test(key) ? 1 : 0.5) : k === 'door' ? (/C[LU]$/.test(key) ? 1 : 0) :
       k === 'repeater' ? 2 / 16 : k === 'piston' || k === 'phead' || k === 'anvil' ? 1 : k === 'etable' ? 0.75 : k === 'stand' ? 0.875 : k === 'lantern' ? 9 / 16 : k === 'cutter' ? 9 / 16 : k === 'campfire' ? 7 / 16 : k === 'composter' ? 1 : k === 'wall' ? 1.5 : k === 'pane' ? 1 : k === 'gate' ? (/O$/.test(key) ? 0 : 1.5) :
-      k === 'trapdoor' ? (/_B$/.test(key) ? 3 / 16 : 1) : k === 'pot' ? 6 / 16 : k === 'beacon' ? 1 : k === 'skull' ? 0.5 : k === 'snowlayer' ? 2 / 16 : k === 'lily' ? 1 / 16 : k === 'bamboo' ? 1 : k === 'cocoa' ? 0 : k === 'sculk' ? 0.5 : k === 'moving' ? 1 : k === 'cake' ? 0.5 : k === 'cauldron' ? 1 : k === 'lrod' ? 1 : k === 'dpot' ? 1 : k === 'conduit' ? 0.5 : k === 'carpet' ? 1 / 16 : k === 'azalea' ? 1 : k === 'bigdrip' ? 15 / 16 : k === 'grindstone' ? 1 : k === 'chorus' ? 1 : k === 'path' ? 15 / 16 : k === 'candle' ? 6 / 16 : k === 'candlecake' ? 0.5 : k === 'bell' ? 1 : k === 'lectern' ? 1 : k === 'pickle' ? 6 / 16 : 0;
+      k === 'trapdoor' ? (/_B$/.test(key) ? 3 / 16 : 1) : k === 'pot' ? 6 / 16 : k === 'beacon' ? 1 : k === 'skull' ? 0.5 : k === 'snowlayer' ? 2 / 16 : k === 'lily' ? 1 / 16 : k === 'bamboo' ? 1 : k === 'cocoa' ? 0 : k === 'sculk' ? 0.5 : k === 'moving' ? 1 : k === 'cake' ? 0.5 : k === 'cauldron' ? 1 : k === 'lrod' ? 1 : k === 'dpot' ? 1 : k === 'conduit' ? 0.5 : k === 'carpet' ? 1 / 16 : k === 'azalea' ? 1 : k === 'bigdrip' ? 15 / 16 : k === 'grindstone' ? 1 : k === 'chorus' ? 1 : k === 'path' ? 15 / 16 : k === 'candle' ? 6 / 16 : k === 'candlecake' ? 0.5 : k === 'bell' ? 1 : k === 'lectern' ? 1 : k === 'pickle' ? 6 / 16 : k === 'tegg' ? 7 / 16 : 0;
   });
   COLLIDE[B.POWDER_SNOW] = 0;   // 粉雪には沈む（js/biomes3.js）
   LIST.forEach(function (b) { var k = b.kind;
@@ -642,7 +646,7 @@
 
   // ---- 形（1/16 ブロック単位の箱の並び）----
   // 描くときと、ぶつかるときの形。nb(dx, dz) は横の隣のブロック（柵のつながり）。forCollide なら柵は高さ 1.5。
-  var SHAPED = { barrier: 1, lightblk: 1, egg: 1, stairs: 1, slab: 1, fence: 1, door: 1, ladder: 1, farm: 1, lever: 1, button: 1, plate: 1, repeater: 1, piston: 1, phead: 1, etable: 1, anvil: 1, grindstone: 1, chorus: 1, path: 1, ceilcarpet: 1, candle: 1, candlecake: 1, bell: 1, lectern: 1, scaffold: 1, chain: 1, hsign: 1, pickle: 1, stand: 1,
+  var SHAPED = { tegg: 1, barrier: 1, lightblk: 1, egg: 1, stairs: 1, slab: 1, fence: 1, door: 1, ladder: 1, farm: 1, lever: 1, button: 1, plate: 1, repeater: 1, piston: 1, phead: 1, etable: 1, anvil: 1, grindstone: 1, chorus: 1, path: 1, ceilcarpet: 1, candle: 1, candlecake: 1, bell: 1, lectern: 1, scaffold: 1, chain: 1, hsign: 1, pickle: 1, stand: 1,
     hopper: 1, comparator: 1, daylight: 1, lantern: 1, portal: 1, cutter: 1, campfire: 1, composter: 1, wall: 1, pane: 1, trapdoor: 1, gate: 1, sign: 1, frame: 1, pot: 1, beacon: 1, skull: 1, endportal: 1, bamboo: 1, lily: 1, snowlayer: 1, cocoa: 1, vine: 1, rod: 1, gateway: 1, hook: 1, tripwire: 1, sculk: 1, moving: 1, cake: 1, cauldron: 1, lrod: 1, dpot: 1, conduit: 1, carpet: 1, azalea: 1, bigdrip: 1, drip: 1 };
   // 形はあるが、ぶつからないもの
   var NOCOLLIDE = { lightblk: 1, ceilcarpet: 1, scaffold: 1, chain: 1, hsign: 1, lever: 1, button: 1, plate: 1, portal: 1, sign: 1, frame: 1, endportal: 1, cocoa: 1, vine: 1, rod: 1, gateway: 1, hook: 1, tripwire: 1 };
@@ -747,6 +751,8 @@
     if (k === 'lightblk') return [];
     if (k === 'egg') return forCollide ? [[1, 0, 1, 15, 16, 15]] : [[6, 15, 6, 10, 16, 10, id], [5, 14, 5, 11, 15, 11, id], [4, 13, 4, 12, 14, 12, id], [3, 11, 3, 13, 13, 13, id], [2, 8, 2, 14, 11, 14, id], [1, 3, 1, 15, 8, 15, id], [2, 1, 2, 14, 3, 14, id], [3, 0, 3, 13, 1, 13, id]];
     if (k === 'hsign') { var hd = key.slice(-1), hb = [[3, 10, 7.5, 4, 16, 8.5, B.CHAIN], [12, 10, 7.5, 13, 16, 8.5, B.CHAIN], [1, 0, 7, 15, 10, 9, id]]; return hb.map(function (b) { return rotN(b, hd); }); }
+    // カメの卵：小さな卵が 1〜4 個（数はキーの 3 つ目）
+    if (k === 'tegg') { var ne = +key.split('_')[2], EP = [[5, 5], [10, 3], [3, 10], [10, 10]], eb = []; for (var ei = 0; ei < ne; ei++) { eb.push([EP[ei][0], 0, EP[ei][1], EP[ei][0] + 4, 6, EP[ei][1] + 4, id]); eb.push([EP[ei][0] + 1, 6, EP[ei][1] + 1, EP[ei][0] + 3, 7, EP[ei][1] + 3, id]); } return forCollide ? [[3, 0, 3, 13, 7, 13]] : eb; }
     if (k === 'pickle') { var np = +key.split('_')[2], PP = [[6, 6], [3, 3], [10, 4], [5, 10]], pb = []; for (var pi = 0; pi < np; pi++) pb.push([PP[pi][0], 0, PP[pi][1], PP[pi][0] + 4, 6, PP[pi][1] + 4, B.SEA_PICKLE_1]); return pb; }
     // コーラスプラント：太い茎と、横の隣のコーラスへの枝。コーラスフラワーは少し小さな塊
     if (k === 'chorus') {

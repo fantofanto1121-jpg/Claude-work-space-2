@@ -2558,6 +2558,8 @@ def main():
     _s2.path.insert(0, _o2.path.dirname(_o2.path.abspath(__file__)))
     import stage21
     stage21.make(globals(), put, T, col, s)
+    import stage23
+    stage23.make(globals(), put, T, col, s)
     T['SHORT_GRASS']['top'] = T['SHORT_GRASS']['bottom'] = T['GRASS']['top']   # 真上からは草の生えた地面と同じに見せる
     # ---- 書き出し ----
     def b64(img, a=False):

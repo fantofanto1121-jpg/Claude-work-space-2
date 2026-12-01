@@ -2153,6 +2153,67 @@ console.log('\n仕上げ 2');
     '溶岩渡り：歪んだキノコ付きの棒（釣り竿＋歪んだキノコ）で見ている向きへ進む（3 秒で ' + (st.x - x0).toFixed(1) + '）、棒がなければ動かない（' + idle.toFixed(2) + '）');
 })();
 
+// ---- 第 23 段階：卵と子ども（js/eggs23.js） ----
+(function () {
+  var i;
+  // カメ：海草で恋 → 砂浜に卵 → 夜にかえる → 子ガメ
+  var tw = flatWorld(function (x, y, z) { return y <= 9 ? B.STONE : y === 10 ? (x >= 8 ? B.SAND : B.STONE) : 0; }), gt = playGame(tw);
+  gt.walker.pos = [30.5, 11, 30.5]; gt.setMode('creative');
+  var t1 = gt.mobs.spawn('TURTLE', 2.5, 11, 2.5), t2 = gt.mobs.spawn('TURTLE', 3.5, 11, 2.5);
+  t1.love = t2.love = 600;
+  for (i = 0; i < 1600 && !tw.eggsPlaced; i++) { gt.tick(); var found = false; for (var x = 0; x < 24 && !found; x++) for (var z = -10; z < 16 && !found; z++) if (/^TURTLE_EGG_/.test(WG.BLOCKS[tw.block(x, 11, z)].key)) found = [x, z]; if (found) tw.eggsPlaced = found; }
+  var ep = tw.eggsPlaced, onSand = ep && tw.block(ep[0], 10, ep[1]) === B.SAND, babies0 = gt.mobs.list.filter(function (m) { return m.type === 'TURTLE'; }).length;
+  if (gt.setTime) gt.setTime(18000);
+  for (i = 0; i < 20 * 600 && ep && /^TURTLE_EGG_/.test(WG.BLOCKS[tw.block(ep[0], 11, ep[1])].key); i++) gt.tick();
+  var baby = gt.mobs.list.filter(function (m) { return m.type === 'TURTLE' && m.baby > 0; }).length;
+  check(ep && onSand && babies0 === 2 && baby >= 1, 'カメ：海草で恋をすると、子どものかわりに砂浜へ卵を産み、夜にひびが入ってかえる（子ガメ ' + baby + ' 匹）');
+  // 卵は踏むと割れる・しゃがむと割れない・アイテムで重ねられる
+  var ew = flatWorld(function (x, y, z) { return y <= 10 ? B.SAND : 0; }), ge = playGame(ew); ge.setMode('survival');
+  ew.setBlock(5, 11, 5, B.TURTLE_EGG_3_0); ge.walker.pos = [5.5, 11, 5.5]; ge.walker.sneak = true;
+  for (i = 0; i < 400; i++) { ge.tick(); ge.walker.pos = [5.5, 11, 5.5]; }
+  var safe = ew.block(5, 11, 5) === B.TURTLE_EGG_3_0;
+  ge.walker.sneak = false; for (i = 0; i < 800; i++) { ge.tick(); ge.walker.pos = [5.5, 11, 5.5]; ge.walker.flying = false; }
+  var cracked = ew.block(5, 11, 5) !== B.TURTLE_EGG_3_0;
+  ew.setBlock(8, 11, 8, B.TURTLE_EGG_1_0); ge.inv.slots[0] = { key: 'TURTLE_EGG', n: 2 }; ge.inv.sel = 0;
+  ge.walker.target = { id: B.TURTLE_EGG_1_0, x: 8, y: 11, z: 8, px: 8, py: 12, pz: 8 }; ge.place();
+  check(safe && cracked && ew.block(8, 11, 8) === B.TURTLE_EGG_2_0 && ge.inv.slots[0].n === 1, 'カメの卵：しゃがめば割れない、ふつうに上を歩くと割れる、アイテムで重ねられる（1 → 2 個）');
+  // カエル：スライムボールで恋 → 水面にカエルの卵 → オタマジャクシ
+  var fw = flatWorld(function (x, y, z) { return y <= 9 ? B.STONE : y === 10 ? (x >= 6 ? B.WATER : B.GRASS) : 0; }), gf = playGame(fw);
+  gf.walker.pos = [30.5, 11, 30.5]; gf.setMode('creative');
+  var f1 = gf.mobs.spawn('FROG', 2.5, 11, 2.5), f2 = gf.mobs.spawn('FROG', 3.5, 11, 2.5); f1.love = f2.love = 600;
+  var spawnAt = null;
+  for (i = 0; i < 1600 && !spawnAt; i++) { gf.tick(); if (fw.eggs) fw.eggs.forEach(function (e, k) { if (e.kind === 'frog') spawnAt = k.split(',').map(Number); }); }
+  if (spawnAt) fw.eggs.get(spawnAt.join(',')).t = 5000;
+  for (i = 0; i < 40; i++) gf.tick();
+  var tads = gf.mobs.list.filter(function (m) { return m.type === 'TADPOLE'; }).length;
+  check(spawnAt && fw.block(spawnAt[0], spawnAt[1] - 1, spawnAt[2]) === B.WATER && tads >= 2 && tads <= 6, 'カエル：スライムボールで恋をすると水面にカエルの卵を産み、オタマジャクシが ' + tads + ' 匹生まれる');
+  // 大鼻獣：トーチフラワーの種で恋 → 卵を落とす → 置くと育ってかえる（苔の上は倍の速さ）
+  var sw = flatWorld(function (x, y, z) { return y <= 9 ? B.STONE : y === 10 ? (x === 12 ? B.MOSS_BLOCK : B.GRASS) : 0; }), gs = playGame(sw);
+  gs.walker.pos = [30.5, 11, 30.5]; gs.setMode('creative');
+  var s1 = gs.mobs.spawn('BIG_NOSE', 2.5, 11, 2.5), s2 = gs.mobs.spawn('BIG_NOSE', 4.5, 11, 2.5); s1.love = s2.love = 600;
+  for (i = 0; i < 200; i++) gs.tick();
+  var egg = gs.entities.some(function (e) { return e.key === 'SNIFFER_EGG'; }) && !gs.mobs.list.some(function (m) { return m.type === 'BIG_NOSE' && m.baby > 0; });
+  gs.inv.slots[0] = { key: 'SNIFFER_EGG', n: 2 }; gs.inv.sel = 0;
+  gs.walker.target = { id: B.GRASS, x: 10, y: 10, z: 5, px: 10, py: 11, pz: 5 }; gs.place();
+  gs.walker.target = { id: B.MOSS_BLOCK, x: 12, y: 10, z: 5, px: 12, py: 11, pz: 5 }; gs.place();
+  for (i = 0; i < 20 * 160; i++) gs.tick();
+  var mossHatched = sw.block(12, 11, 5) === B.AIR, plainStage = WG.BLOCKS[sw.block(10, 11, 5)].key;
+  check(egg && mossHatched && /^SNIFFER_EGG_[12]$/.test(plainStage) && gs.mobs.list.some(function (m) { return m.type === 'BIG_NOSE' && m.baby > 0; }),
+    '大鼻獣：恋をすると卵を落とし、置くとひびが入ってかえる（苔の上は先にかえる。草の上は ' + plainStage + '）');
+  // 生き物入りのバケツ
+  var bw = flatWorld(function (x, y, z) { return y <= 9 ? B.STONE : y === 10 ? B.WATER : 0; }), gb = playGame(bw); gb.setMode('survival');
+  gb.walker.pos = [0.5, 11, 0.5];
+  var ax = gb.mobs.spawn('AXOLOTL', 3.5, 10.2, 3.5); ax.tint = [240, 200, 60];
+  gb.inv.slots[0] = { key: 'WATER_BUCKET', n: 1 }; gb.inv.sel = 0; gb.mobs.target = { mob: ax }; gb.use();
+  var caught = gb.inv.slots[0] && gb.inv.slots[0].key === 'AXOLOTL_BUCKET' && !gb.mobs.list.some(function (m) { return m.type === 'AXOLOTL'; });
+  gb.mobs.target = null;
+  var dw = flatWorld(function (x, y, z) { return y <= 10 ? B.STONE : 0; }); dw.fluids = gb.world.fluids;
+  gb.walker.target = { id: B.STONE, x: 6, y: 9, z: 6, px: 6, py: 10, pz: 6 }; bw.setBlock(6, 10, 6, B.AIR); gb.use();
+  var released = gb.mobs.list.filter(function (m) { return m.type === 'AXOLOTL'; })[0];
+  check(caught && released && released.tint && released.tint[0] === 240 && WG.isWater(bw.block(6, 10, 6)) && gb.inv.slots[0] && gb.inv.slots[0].key === 'BUCKET',
+    '生き物入りのバケツ：水入りバケツでアホロートルをすくい、置くと水といっしょに同じ色で出てくる（空のバケツが残る）');
+})();
+
 // ---- エンドシティの枝分かれ（js/endcity.js） ----
 (function () {
   var shapes = [], ok = true;

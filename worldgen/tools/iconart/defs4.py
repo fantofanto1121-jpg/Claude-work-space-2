@@ -425,3 +425,18 @@ _cs = D['CARROT_ON_A_STICK']
 D['WARPED_FUNGUS_ON_A_STICK'] = (_cs[0], dict(_cs[1], C=ramp_from('#2a8a7a'), L=ramp_from('#c84a3a')), *_cs[2:])
 D['PRISMARINE_CRYSTALS'] = (['................', '.......A........', '......AAA.......', '.....AABAA......', '....AABBBAA.....', '...AABBBBBAA....', '..AABBBCBBBAA...', '...AABBBBBAA....',
                              '....AABBBAA.....', '.....AABAA......', '......AAA.......', '.......A........'], {'A': ramp_from('#5a9a8a'), 'B': ramp_from('#a8e4d4'), 'C': ramp_from('#f4fff8')})
+
+# ---- ロードマップ 第 23 段階：卵と生き物入りのバケツ ----
+D['TURTLE_EGG'] = (['................', '................', '................', '.........AA.....', '........AAAA....', '...AA...ABAA....', '..AAAA..AAAA....', '..ABAA..AAAB....',
+                    '..AAAB...AA.....', '...AA..AA.......', '......AAAA......', '......ABAA......', '......AAAB......', '.......AA.......'], {'A': ramp_from('#e8e4cc'), 'B': ramp_from('#78a860')})
+D['SNIFFER_EGG'] = (['................', '......AAAA......', '.....AAAAAA.....', '....ABBBBBBA....', '....AAAAAAAA....', '...AAACAAAAAA...', '...BBBBBBBBBB...', '...AAAAAACAAA...',
+                     '...AAAAAAAAAA...', '...BBBBBBBBBB...', '....AAAAAAAA....', '....AACAAAAA....', '.....AAAAAA.....', '......AAAA......'], {'A': ramp_from('#a84a32'), 'B': ramp_from('#2c6050'), 'C': ramp_from('#d8a046')})
+D['FROGSPAWN'] = (['................', '................', '..AA....AA......', '.ABA...ABA..AA..', '..AA....AA.ABA..', '.....AA.....AA..', '....ABA.........', '.....AA...AA....',
+                   '..AA.....ABA....', '.ABA......AA....', '..AA..AA........', '.....ABA....AA..', '......AA...ABA..', '............AA..'], {'A': ramp_from('#b4bca8'), 'B': ramp_from('#1a1816')})
+import defs2 as _d2b
+_wb = _d2b.D['WATER_BUCKET']
+for _k, _c in [('COD_BUCKET', '#b0906a'), ('SALMON_BUCKET', '#b84a3a'), ('PUFFERFISH_BUCKET', '#e8c040'), ('TROPICAL_FISH_BUCKET', '#f08030'), ('AXOLOTL_BUCKET', '#e8a0b8'), ('TADPOLE_BUCKET', '#5a4632')]:
+    _rows = [list(r) for r in _wb[0]]
+    for (_x, _y) in [(6, 6), (7, 6), (8, 6), (9, 6), (7, 7), (8, 7), (5, 5), (10, 5)]:
+        if _y < len(_rows) and _rows[_y][_x] != '.': _rows[_y][_x] = 'Q'
+    D[_k] = (["".join(r) for r in _rows], dict(_wb[1], Q=ramp_from(_c)), *_wb[2:])
