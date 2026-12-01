@@ -26,6 +26,7 @@
 
   CITY.build = function (gen, h) {
     var P = new S.Plan(0, 255, 'city'), R = S.rng(WG.hash(gen.seed, h.x, 77, h.z, 913));
+    P.banners = [];
     var bx = h.x, bz = h.z, yb = h.y;
     var PU = B.PURPUR_BLOCK, PIL = B.PURPUR_PILLAR, SL = B.PURPUR_SLAB, SLT = B.PURPUR_SLAB_TOP, E = B.END_STONE_BRICKS;
     var GL = B.MAGENTA_STAINED_GLASS, GP = B.PURPLE_STAINED_GLASS, ROD = B.END_ROD, AIR = B.AIR;
@@ -87,12 +88,47 @@
       }
       if (skip < 0) { set(cx, y0 - r, cz, PIL); set(cx, y0 - r - 1, cz, ROD); }
     }
-    // 塔：半分の幅 3 の部屋を floors 段。東の壁の内側にはしご（床を抜けて続く）。doors[i] は i 段目の出入口
-    function tower(cx, y0, cz, floors, doors) {
-      for (var i = 0; i < floors; i++) room(cx, y0 + i * 5, cz, 3, 5, { doors: (doors && doors[i]) || [], glass: i % 2 ? GP : GL });
-      for (var y = y0 + 1; y <= y0 + floors * 5; y++) set(cx + 2, y, cz, B.LADDER_W);
+    // 塔：半分の幅 3 の部屋を floors 段。北東の角の内側にはしご（床を抜けて続く）。扉は壁の真ん中に、あとから開ける
+    function tower(cx, y0, cz, floors) {
+      for (var i = 0; i < floors; i++) {
+        room(cx, y0 + i * 5, cz, 3, 5, { glass: i % 2 ? GP : GL });
+        var r = R();   // 階ごとの小物
+        if (r < 0.22) P.chest(cx - 2, y0 + i * 5 + 1, cz + 2, 'end_city');
+        else if (r < 0.4) set(cx - 2, y0 + i * 5 + 1, cz + 2, B.BREWING_STAND || PU);
+        else if (r < 0.6) for (var t2 = -1; t2 <= 1; t2++) set(cx + t2, y0 + i * 5 + 1, cz + 1, CARPET);
+      }
+      ladder(cx + 2, y0 + 1, cz - 2, y0 + floors * 5);
       return y0 + floors * 5;
     }
+    function ladder(x, y0, z, y1) { for (var y = y0; y <= y1; y++) set(x, y, z, B.LADDER_W); }
+    function door(cx, y, cz, r, d) { for (var k = 1; k <= 2; k++) set(cx + d[0] * r, y + k, cz + d[1] * r, AIR); }
+    // 壁の外に掛ける旗（紫の地に、黒い縁と白い四角の紋章）
+    function banner(x, y, z, d) { set(x, y, z, B['WALL_BANNER_' + dn(d[0], d[1])]); P.banners.push([x, y, z, { color: 'MAGENTA', layers: [{ p: 'border', c: 'PURPLE' }, { p: 'stripe_center', c: 'BLACK' }, { p: 'square', c: 'WHITE' }] }]); }
+    // 上り坂の橋：最初の rise マスは階段で 1 段ずつ上がる
+    function rampBridge(x, y, z, dx, dz, len, rise) {
+      var px = -dz, pz = dx;
+      for (var a = 0; a < len; a++) {
+        var X = x + dx * a, Z = z + dz * a, yy = y + Math.min(a, rise), up = a < rise;
+        for (var c = -1; c <= 1; c++) {
+          set(X + px * c, yy, Z + pz * c, up ? st(dx, dz, false) : (c === 0 ? E : PU));
+          if (up) set(X + px * c, yy - 1, Z + pz * c, PU);
+          for (var k = 1; k <= 3; k++) set(X + px * c, yy + k, Z + pz * c, AIR);
+        }
+        [-2, 2].forEach(function (c) {
+          set(X + px * c, yy, Z + pz * c, PU); if (up) set(X + px * c, yy - 1, Z + pz * c, PU);
+          set(X + px * c, yy - (up ? 2 : 1), Z + pz * c, st(-px * Math.sign(c), -pz * Math.sign(c), true));
+          if (a % 4 === 1) { set(X + px * c, yy + 1, Z + pz * c, PIL); set(X + px * c, yy + 2, Z + pz * c, ROD); } else set(X + px * c, yy + 1, Z + pz * c, SL);
+        });
+      }
+    }
+    // 場所の取り合い：建てた物の箱を覚えて、重なる所には建てない
+    var used = [];
+    function fits(b, skip) {
+      if (b[0] < bx - SPAN + 2 || b[3] > bx + SPAN - 2 || b[2] < bz - SPAN + 2 || b[5] > bz + SPAN - 2 || b[4] > 250) return false;
+      return !used.some(function (o) {
+        if (skip && skip.indexOf(o) >= 0) return false; return b[0] <= o[3] + 1 && b[3] >= o[0] - 1 && b[1] <= o[4] + 1 && b[4] >= o[1] - 1 && b[2] <= o[5] + 1 && b[5] >= o[2] - 1; });
+    }
+    function box(cx, y0, cz, r, y1) { return [cx - r, y0, cz - r, cx + r, y1, cz + r]; }
     // 橋：(x, y, z) から向き (dx, dz) へ len。3 マスの通り道、半ブロックの手すり、下に逆さ階段、5 マスごとに灯りの柱
     function bridge(x, y, z, dx, dz, len) {
       var px = -dz, pz = dx;
@@ -127,62 +163,119 @@
     set(bx - 2, yb + 1, bz - 6, PIL); set(bx - 2, yb + 2, bz - 6, PIL); set(bx - 2, yb + 3, bz - 6, ROD);
     set(bx + 2, yb + 1, bz - 6, PIL); set(bx + 2, yb + 2, bz - 6, PIL); set(bx + 2, yb + 3, bz - 6, ROD);
     // 館の中の柱とはしご（本塔のはしごと同じ列）
-    for (y = yb + 1; y <= yb + 11; y++) { set(bx + 3, y, bz, PIL); set(bx + 2, y, bz, B.LADDER_W); }
+    for (y = yb + 1; y <= yb + 11; y++) set(bx + 3, y, bz - 2, PIL);
+    ladder(bx + 2, yb + 1, bz - 2, yb + 11);
     set(bx - 3, yb + 1, bz + 3, B.BREWING_STAND || PU);
     P.chest(bx - 4, yb + 1, bz + 4, 'end_city');
     cap(bx, yb + 11, bz, 5, 0);
 
     // ---------------- 本塔 ----------------
     var nf = 3 + (R() < 0.5 ? 1 : 0), y0 = yb + 11;
-    var branchB = 1, branchC = nf - 1;
-    var doorsMain = []; doorsMain[branchB] = [[1, 0]]; doorsMain[branchC] = (doorsMain[branchC] || []).concat([[-1, 0]]);
-    var ytop = tower(bx, y0, bz, nf, doorsMain);
-    // 冠の部屋（広い）と尖塔。下の張り出しに逆さ階段
-    room(bx, ytop, bz, 5, 6, { doors: [[0, 1], [0, -1], [1, 0], [-1, 0]], glass: GP });
-    under(bx, ytop, bz, 7, 3);
-    for (t = -6; t <= 6; t++) {   // 冠のまわりのバルコニー
-      [[t, -6], [t, 6], [-6, t], [6, t]].forEach(function (c) { set(bx + c[0], ytop, bz + c[1], PU); set(bx + c[0], ytop + 1, bz + c[1], Math.abs(t) % 3 === 0 ? PIL : SL); });
+    var ytop = tower(bx, y0, bz, nf);
+    crown(bx, ytop, bz, 5, 7, true);
+    var sideList = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    // 船の場所を先にとっておく（街の北に浮かぶ）
+    var shipZ = bz - 30, shipY = Math.max(ytop - 4, yb + 18);
+    used.push([bx - 14, shipY - 3, shipZ - 6, bx + 14, shipY + 21, shipZ + 6]);
+    var trunk = [[bx - 10, yb - 2, bz - 10, bx + 10, yb + 12, bz + 10], [bx - 3, yb + 12, bz - 3, bx + 3, ytop - 4, bz + 3], [bx - 8, ytop - 3, bz - 8, bx + 8, ytop + 15, bz + 8]];
+    trunk.forEach(function (b) { used.push(b); });
+
+    // 冠の部屋：広い部屋、まわりのバルコニー、張り出しの下の逆さ階段、屋根と尖塔
+    function crown(cx, y, cz, r, spire, rich) {
+      room(cx, y, cz, r, 6, { glass: GP });
+      [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(function (d) { door(cx, y, cz, r, d); });
+      under(cx, y, cz, r + 2, 3);
+      for (var t = -(r + 1); t <= r + 1; t++) [[t, -(r + 1)], [t, r + 1], [-(r + 1), t], [r + 1, t]].forEach(function (c) {
+        set(cx + c[0], y, cz + c[1], PU); set(cx + c[0], y + 1, cz + c[1], Math.abs(t) % 3 === 0 ? PIL : SL);
+      });
+      ladder(cx + 2, y, cz - 2, y);
+      for (t = -(r - 1); t <= r - 1; t++) set(cx + t, y + 1, cz + 2, t % 2 ? CARPET : AIR);
+      if (rich) P.chest(cx - r + 1, y + 1, cz + r - 1, 'end_city');
+      cap(cx, y + 6, cz, r, spire);
+      P.mob('SHELL_GUARD', cx + 0.5, y + 7, cz + 2.5);
     }
-    set(bx + 2, ytop, bz, B.LADDER_W);
-    for (t = -4; t <= 4; t++) set(bx + t, ytop + 1, bz + 3, t % 2 ? CARPET : AIR);
-    P.chest(bx - 4, ytop + 1, bz - 4, 'end_city');
-    cap(bx, ytop + 6, bz, 5, 7);
-
-    // ---------------- 東の枝：宝物の広間 ----------------
-    var cxB = bx + 17, yB = y0 + branchB * 5;
-    bridge(bx + 4, yB, bz, 1, 0, 10);
-    var nB = 1 + (R() < 0.5 ? 1 : 0), doorsB = [[[-1, 0]]];
-    var yBt = tower(cxB, yB, bz, nB, doorsB);
-    under(cxB, yB, bz, 4);
-    for (x = cxB - 4; x <= cxB + 4; x++) for (z = bz - 4; z <= bz + 4; z++) if (Math.abs(x - cxB) === 4 || Math.abs(z - bz) === 4) set(x, yB, z, PU);
-    // 広間（半分の幅 6）とバルコニー
-    room(cxB, yBt, bz, 6, 7, { doors: [[0, 1], [0, -1], [1, 0], [-1, 0]] });
-    under(cxB, yBt, bz, 8, 3);
-    for (t = -7; t <= 7; t++) [[t, -7], [t, 7], [-7, t], [7, t]].forEach(function (c) {
-      set(cxB + c[0], yBt, bz + c[1], PU); set(cxB + c[0], yBt + 1, bz + c[1], Math.abs(t) === 7 || t === 0 ? PIL : SL);
-      if (Math.abs(t) === 7) set(cxB + c[0], yBt + 2, bz + c[1], ROD);
-    });
-    set(cxB + 2, yBt, bz, B.LADDER_W);
-    for (x = cxB - 1; x <= cxB; x++) for (z = bz - 1; z <= bz; z++) set(x, yBt, z, GLAZE);
-    for (t = -3; t <= 3; t++) { set(cxB + t, yBt + 1, bz - 3, CARPET); set(cxB + t, yBt + 1, bz + 3, CARPET); }
-    P.chest(cxB - 4, yBt + 1, bz - 4, 'end_city'); P.chest(cxB + 4, yBt + 1, bz + 4, 'end_city'); P.chest(cxB - 4, yBt + 1, bz + 4, 'end_city');
-    set(cxB + 4, yBt + 1, bz - 4, B.BREWING_STAND || PU);
-    [[-5, -5], [5, -5], [-5, 5], [5, 5]].forEach(function (c) { set(cxB + c[0], yBt + 6, bz + c[1], ROD); });
-    cap(cxB, yBt + 7, bz, 6, 6);
-    P.mob('SHELL_GUARD', cxB + 0.5, yBt + 1, bz + 5.5); P.mob('SHELL_GUARD', cxB - 6.5, yBt + 1, bz + 0.5); P.mob('SHELL_GUARD', cxB + 7.5, yBt + 1, bz - 3.5);
-
-    // ---------------- 西の枝：見張りの塔 ----------------
-    var cxC = bx - 15, yC = y0 + branchC * 5;
-    bridge(bx - 4, yC, bz, -1, 0, 8);
-    var yCt = tower(cxC, yC, bz, 2, [[[1, 0]]]);
-    under(cxC, yC, bz, 4);
-    for (x = cxC - 4; x <= cxC + 4; x++) for (z = bz - 4; z <= bz + 4; z++) if (Math.abs(x - cxC) === 4 || Math.abs(z - bz) === 4) set(x, yC, z, PU);
-    room(cxC, yCt, bz, 4, 5, { doors: [[0, 1], [0, -1], [-1, 0]], glass: GP });
-    under(cxC, yCt, bz, 6, 3);
-    set(cxC + 2, yCt, bz, B.LADDER_W);
-    cap(cxC, yCt + 5, bz, 4, 9);
-    P.mob('SHELL_GUARD', cxC - 0.5, yCt + 1, bz - 2.5);
-    P.mob('SHELL_GUARD', bx + 0.5, ytop + 7, bz + 3.5); P.mob('SHELL_GUARD', bx - 1.5, y0 + 6, bz + 1.5);
+    // 宝物の広間（いちばん奥の塔の上）
+    var halls = 0;
+    function hall(cx, y, cz) {
+      halls++;
+      room(cx, y, cz, 6, 7, {});
+      [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(function (d) { door(cx, y, cz, 6, d); });
+      under(cx, y, cz, 8, 3);
+      for (var t = -7; t <= 7; t++) [[t, -7], [t, 7], [-7, t], [7, t]].forEach(function (c) {
+        set(cx + c[0], y, cz + c[1], PU); set(cx + c[0], y + 1, cz + c[1], Math.abs(t) === 7 || t === 0 ? PIL : SL);
+        if (Math.abs(t) === 7) set(cx + c[0], y + 2, cz + c[1], ROD);
+      });
+      ladder(cx + 2, y, cz - 2, y);
+      for (var x2 = cx - 1; x2 <= cx; x2++) for (var z2 = cz - 1; z2 <= cz; z2++) set(x2, y, z2, GLAZE);
+      for (t = -3; t <= 3; t++) { set(cx + t, y + 1, cz - 3, CARPET); set(cx + t, y + 1, cz + 3, CARPET); }
+      P.chest(cx - 4, y + 1, cz - 4, 'end_city'); P.chest(cx + 4, y + 1, cz + 4, 'end_city'); P.chest(cx - 4, y + 1, cz + 4, 'end_city');
+      set(cx + 4, y + 1, cz - 4, B.BREWING_STAND || PU); set(cx + 5, y + 1, cz, B.BREWING_STAND || PU);
+      [[-5, -5], [5, -5], [-5, 5], [5, 5]].forEach(function (c) { set(cx + c[0], y + 6, cz + c[1], ROD); });
+      cap(cx, y + 7, cz, 6, 6);
+      P.mob('SHELL_GUARD', cx + 0.5, y + 1, cz + 5.5); P.mob('SHELL_GUARD', cx - 6.5, y + 1, cz + 0.5); P.mob('SHELL_GUARD', cx + 7.5, y + 1, cz - 3.5);
+    }
+    // 見張り台：屋根のない台に手すりと灯り
+    function lookout(cx, y, cz) {
+      for (var x2 = cx - 4; x2 <= cx + 4; x2++) for (var z2 = cz - 4; z2 <= cz + 4; z2++) {
+        var e = Math.abs(x2 - cx) === 4 || Math.abs(z2 - cz) === 4, cn = Math.abs(x2 - cx) === 4 && Math.abs(z2 - cz) === 4;
+        set(x2, y, z2, (Math.abs(x2 - cx) + Math.abs(z2 - cz)) % 3 === 0 ? E : PU);
+        set(x2, y + 1, z2, cn ? PIL : e ? SL : AIR);
+        if (cn) { set(x2, y + 2, z2, PIL); set(x2, y + 3, z2, ROD); }
+      }
+      under(cx, y, cz, 6, 3);
+      ladder(cx + 2, y, cz - 2, y);
+      set(cx, y + 1, cz, PIL); set(cx, y + 2, cz, PIL); set(cx, y + 3, cz, ROD);
+      P.mob('SHELL_GUARD', cx - 2.5, y + 1, cz + 2.5);
+    }
+    // 枝：塔 (cx, cz) の床 y から向き d へ橋を渡し、浮かぶ塔を建てる。depth が深いほど小さく
+    var towers = 1;
+    function branch(cx, y, cz, d, depth, home) {
+      if (towers >= 7) return false;
+      var ramp = R() < 0.45, rise = ramp ? 4 + Math.floor(R() * 2) * 2 : 0, len = (ramp ? 10 : 8) + Math.floor(R() * 4);
+      var nx = cx + d[0] * (3 + 1 + len + 3), nz = cz + d[1] * (3 + 1 + len + 3), ny = y + rise;
+      var floors = depth === 0 ? 1 + Math.floor(R() * 3) : 1 + Math.floor(R() * 2), ty = ny + floors * 5;
+      var kind = halls === 0 && (depth > 0 || R() < 0.5) ? 'hall' : R() < 0.5 ? 'crown' : 'lookout';
+      var topR = kind === 'hall' ? 8 : kind === 'crown' ? 6 : 5, topH = kind === 'hall' ? 15 : kind === 'crown' ? 16 : 4;
+      var bb = [Math.min(cx + d[0] * 4, nx) - (d[0] ? 0 : 2), y - 2, Math.min(cz + d[1] * 4, nz) - (d[1] ? 0 : 2), Math.max(cx + d[0] * 4, nx) + (d[0] ? 0 : 2), ny + 4, Math.max(cz + d[1] * 4, nz) + (d[1] ? 0 : 2)];
+      var tb = box(nx, ny - 6, nz, topR, ty + topH);
+      // 橋の箱は出発する塔の壁から少し離して調べる（自分の塔と重なってしまうため）
+      var bb2 = bb.slice(); if (d[0] > 0) bb2[0] += 2; if (d[0] < 0) bb2[3] -= 2; if (d[1] > 0) bb2[2] += 2; if (d[1] < 0) bb2[5] -= 2;
+      if (!fits(tb) || !fits(bb2, home)) return false;
+      used.push(tb); used.push(bb2);
+      towers++; (h.parts = h.parts || []).push([kind, nx - bx, ny - yb, nz - bz, depth, floors, ramp ? 'ramp' : 'flat']);
+      door(cx, y, cz, 3, d);
+      if (ramp) rampBridge(cx + d[0] * 4, y, cz + d[1] * 4, d[0], d[1], len, rise); else bridge(cx + d[0] * 4, y, cz + d[1] * 4, d[0], d[1], len);
+      tower(nx, ny, nz, floors);
+      door(nx, ny, nz, 3, [-d[0], -d[1]]);
+      under(nx, ny, nz, 4);
+      for (var x2 = nx - 4; x2 <= nx + 4; x2++) for (var z2 = nz - 4; z2 <= nz + 4; z2++) if (Math.abs(x2 - nx) === 4 || Math.abs(z2 - nz) === 4) set(x2, ny, z2, PU);
+      // 外壁の旗（扉のない面）
+      sideList.forEach(function (s2) {
+        if ((s2[0] === -d[0] && s2[1] === -d[1]) || R() < 0.4) return;
+        banner(nx + s2[0] * 4, ny + Math.min(floors, 2) * 5 - 1, nz + s2[1] * 4, s2);
+      });
+      if (kind === 'hall') hall(nx, ty, nz); else if (kind === 'crown') crown(nx, ty, nz, 4, 8, R() < 0.5); else lookout(nx, ty, nz);
+      // さらに枝分かれ（来た向きの反対以外へ）
+      if (depth < 2) {
+        var order = sideList.filter(function (s2) { return !(s2[0] === -d[0] && s2[1] === -d[1]); }).sort(function () { return R() - 0.5; });
+        for (var f = 0; f < floors && f < 2; f++) {
+          if (R() < 0.55) for (var k = 0; k < order.length; k++) if (branch(nx, ny + f * 5, nz, order[k], depth + 1, [tb])) { order.splice(k, 1); break; }
+        }
+      }
+      return true;
+    }
+    // 本塔の各階から、ばらばらの向きへ枝を出す（少なくとも 2 本）
+    var tries = sideList.slice().sort(function () { return R() - 0.5; }), made = 0;
+    for (var fl = 1; fl < nf; fl++) {
+      for (var k2 = 0; k2 < tries.length; k2++) {
+        if (made >= 2 && R() < 0.5) break;
+        if (branch(bx, y0 + fl * 5, bz, tries[k2], 0, trunk)) { made++; tries.push(tries.splice(k2, 1)[0]); break; }
+      }
+    }
+    if (!halls) for (var k3 = 0; k3 < 4 && !halls; k3++) branch(bx, y0 + 5, bz, sideList[k3], 1, trunk);
+    // 本塔と館の旗
+    [[1, 0], [-1, 0], [0, 1]].forEach(function (d) { banner(bx + d[0] * 6, yb + 9, bz + d[1] * 6, d); });
+    P.mob('SHELL_GUARD', bx - 1.5, y0 + 6, bz + 1.5);
 
     // ---------------- 帰りのゲートウェイ（土台の角） ----------------
     set(bx - 7, yb - 1, bz + 7, B.BEDROCK); set(bx - 7, yb, bz + 7, B.END_GATEWAY);
@@ -190,7 +283,7 @@
 
     // ---------------- 空の船 ----------------
     // 船首は +x。船体は 3 段で下ほど細く、底に黒曜石の竜骨。甲板に手すりと灯り、帆柱と帆、見張り台、船尾に 2 段の船室
-    var side = -1, sz = bz + side * 30, sx = bx - 12, ys = Math.max(ytop - 4, yb + 18), L = 24;
+    var sz = shipZ, sx = bx - 12, ys = shipY, L = 24;
     function half(a) { return a <= 2 ? 3 : a <= 16 ? 4 : Math.max(0, Math.round(4 - (a - 16) * 0.62)); }
     for (var a = 0; a < L; a++) {
       var w = half(a);
@@ -248,7 +341,45 @@
     set(sx + 4, ys + 4, sz - 2, B.BREWING_STAND || PU); set(sx + 4, ys + 4, sz + 2, B.BREWING_STAND || PU);
     for (a = 2; a <= 5; a++) set(sx + a, ys + 4, sz, CARPET);
     P.mob('SHELL_GUARD', sx + 14.5, ys + 4, sz + 1.5); P.mob('SHELL_GUARD', sx + 20.5, ys + 4, sz - 0.5); P.mob('SHELL_GUARD', sx + 3.5, ys + 9, sz - 1.5);
+    banner(sx + 3, ys + 7, sz - 4, [0, -1]); banner(sx + 3, ys + 7, sz + 4, [0, 1]);
     h.ship = [sx, ys, sz];
     return P;
   };
+
+  // ---------------- 初めて読み込んだチャンクに旗の模様を置く ----------------
+  var Mobs = WG.Mobs, Game = WG.Game;
+  if (Mobs) {
+    var populate = Mobs.prototype.populate;
+    Mobs.prototype.populate = function (cx, cz) {
+      var wd = this.world, first = !(wd.populated && wd.populated.has(cx + ',' + cz));
+      var r = populate.apply(this, arguments);
+      if (first && wd.gen && wd.dimKey === 'end') WG.structuresNear(wd, cx << 4, cz << 4).forEach(function (p) {
+        (p.banners || []).forEach(function (b) {
+          if (!p.inChunk(b[0], b[2], cx, cz)) return;
+          if (!wd.banners) wd.banners = new Map();
+          wd.banners.set(b[0] + ',' + b[1] + ',' + b[2], { color: b[3].color, layers: b[3].layers.slice() });
+        });
+      });
+      return r;
+    };
+  }
+  // ---------------- 宝：ダイヤと鉄の道具・防具にはエンチャント（Minecraft と同じく、街の宝は強い） ----------------
+  if (Game && WG.rollEnchants) {
+    var chestAt = Game.prototype.chestAt;
+    Game.prototype.chestAt = function (x, y, z) {
+      var wd = this.world, key = x + ',' + y + ',' + z, fresh = wd.chests && !wd.chests.has(key);
+      var c = chestAt.apply(this, arguments);
+      if (!fresh || wd.dimKey !== 'end' || !c) return c;
+      var isCity = WG.structuresNear(wd, x, z).some(function (p) { return p.loot && p.loot[key] === 'end_city'; });
+      if (!isCity) return c;
+      var rnd = S.rng(WG.hash(wd.seed || 0, x, y, z, 401));
+      c.forEach(function (s) {
+        if (s && /^(DIAMOND|IRON)_(SWORD|PICKAXE|SHOVEL|AXE|HELMET|CHESTPLATE|LEGGINGS|BOOTS)$/.test(s.key)) {
+          var e = WG.rollEnchants(s.key, 20 + Math.floor(rnd() * 20), rnd, false);
+          if (e && Object.keys(e).length) s.ench = e;
+        }
+      });
+      return c;
+    };
+  }
 })(typeof window !== 'undefined' ? window : globalThis);

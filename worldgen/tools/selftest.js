@@ -2062,6 +2062,19 @@ console.log('\n仕上げ 2');
   check(z1.hp < h && lucky > base * 1.4, '速い矢も生き物をすり抜けない、幸運の効果で釣りの宝が増える（2000 回で ' + base + ' → ' + lucky + '）');
 })();
 
+// ---- エンドシティの枝分かれ（js/endcity.js） ----
+(function () {
+  var shapes = [], ok = true;
+  ['7', '1', '2', 'abc'].forEach(function (sd) {
+    var c = WG.locateStructure(new WG.World(sd, 'end'), 'city', 0, 0, 12); if (!c) { ok = false; return; }
+    var parts = c.head.parts || [];
+    if (parts.length < 2 || !parts.some(function (p) { return p[0] === 'hall'; }) || !c.plan.banners.length) ok = false;
+    shapes.push(parts.length + (parts.some(function (p) { return p[6] === 'ramp'; }) ? '坂' : ''));
+  });
+  check(ok && shapes.filter(function (v, i, l) { return l.indexOf(v) === i; }).length >= 2,
+    'エンドシティは島ごとに枝分かれの形が違い（枝の塔 ' + shapes.join('・') + '）、宝物の広間と旗が必ずある');
+})();
+
 // ---- ワールドのテンプレート（js/templates.js） ----
 (function () {
   var wb = new WG.World('検証:全ブロック', 'overworld'), miss = 0, n = 0;
