@@ -392,8 +392,9 @@
       P.fill(cx - 12, y0 + 18, gz, cx + 12, y0 + 20, gz + 2, BR); P.fill(cx - 6, y0 + 21, gz, cx + 6, y0 + 21, gz + 2, B.DEEPSLATE_TILES);
       for (var k = -8; k <= 8; k++) { P.set(cx + k, y0 + 17, gz + 1, B.CHISELED_DEEPSLATE); }
       // 内側の枠（暗い深層岩）と、門の下のスカルク
-      for (k = -6; k <= 6; k++) { P.set(cx + k, y0 + 4, gz + 1, B.DEEPSLATE_TILES); P.set(cx + k, y0 + 15, gz + 1, B.DEEPSLATE_TILES); }
-      for (y = y0 + 4; y <= y0 + 15; y++) { P.set(cx - 7, y, gz + 1, B.DEEPSLATE_TILES); P.set(cx + 7, y, gz + 1, B.DEEPSLATE_TILES); }
+      var RF = B.REINFORCED_DEEPSLATE != null ? B.REINFORCED_DEEPSLATE : B.DEEPSLATE_TILES;   // 枠は壊せない補強された深層岩
+      for (k = -6; k <= 6; k++) { P.set(cx + k, y0 + 4, gz + 1, RF); P.set(cx + k, y0 + 15, gz + 1, RF); }
+      for (y = y0 + 4; y <= y0 + 15; y++) { P.set(cx - 7, y, gz + 1, RF); P.set(cx + 7, y, gz + 1, RF); }
       P.fill(cx - 6, y0 + 3, gz - 1, cx + 6, y0 + 3, gz + 3, B.SCULK);
       // 小さな建物（扉は大通りのほう）。中に宝箱・魂のランタン・スカルクセンサー
       [[-28, -14], [-16, -20], [16, -20], [28, -14], [-30, 2], [30, 2]].forEach(function (q, bi) {
@@ -416,6 +417,8 @@
         if (k < 8) { P.set(sx2, y0 - 1, sz2, B.SCULK_SHRIEKER); P.shriekers.push([sx2, y0 - 1, sz2]); }
         else P.set(sx2, y0, sz2, B.SCULK_SENSOR);
       }
+      // スカルクカタリスト（床のスカルクの中）
+      for (k = 0; k < 4; k++) { var cx3 = cx - 30 + Math.floor(R() * 60), cz3 = cz - 20 + Math.floor(R() * 28); if (Math.abs(cx3 - cx) > 4) P.set(cx3, y0 - 1, cz3, B.SCULK_CATALYST != null ? B.SCULK_CATALYST : B.SCULK); }
       P.floor = [[cx, y0, cz - 10]];
       return P;
     }

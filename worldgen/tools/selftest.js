@@ -2062,6 +2062,51 @@ console.log('\n仕上げ 2');
   check(z1.hp < h && lucky > base * 1.4, '速い矢も生き物をすり抜けない、幸運の効果で釣りの宝が増える（2000 回で ' + base + ' → ' + lucky + '）');
 })();
 
+// ---- 第 21 段階：鉱石と建材（js/blocks21.js） ----
+(function () {
+  var M = WG.Craft.match, n = null;
+  var r1 = M(['RAW_IRON', 'RAW_IRON', 'RAW_IRON', 'RAW_IRON', 'RAW_IRON', 'RAW_IRON', 'RAW_IRON', 'RAW_IRON', 'RAW_IRON'], 3);
+  var r2 = M(['RAW_GOLD_BLOCK', n, n, n, n, n, n, n, n], 3);
+  var r3 = M(['QUARTZ_BLOCK', n, n, 'QUARTZ_BLOCK', n, n, n, n, n], 3);
+  var r4 = M(['PRISMARINE_SHARD', 'PRISMARINE_CRYSTALS', 'PRISMARINE_SHARD', 'PRISMARINE_CRYSTALS', 'PRISMARINE_CRYSTALS', 'PRISMARINE_CRYSTALS', 'PRISMARINE_SHARD', 'PRISMARINE_CRYSTALS', 'PRISMARINE_SHARD'], 3);
+  var r5 = M(['HONEYCOMB', 'HONEYCOMB', n, 'HONEYCOMB', 'HONEYCOMB', n, n, n, n], 3);
+  var r6 = M(['DRIED_KELP', 'DRIED_KELP', 'DRIED_KELP', 'DRIED_KELP', 'DRIED_KELP', 'DRIED_KELP', 'DRIED_KELP', 'DRIED_KELP', 'DRIED_KELP'], 3);
+  check(r1 && r1.key === 'RAW_IRON_BLOCK' && r2 && r2.key === 'RAW_GOLD' && r2.n === 9 && r3 && r3.key === 'QUARTZ_PILLAR' && r3.n === 2 && r4 && r4.key === 'SEA_LANTERN' &&
+    r5 && r5.key === 'HONEYCOMB_BLOCK' && r6 && r6.key === 'DRIED_KELP_BLOCK' && WG.Craft.SMELT.QUARTZ_BLOCK === 'SMOOTH_QUARTZ' && WG.Craft.FUEL.DRIED_KELP_BLOCK === 4000 &&
+    WG.STONECUT.QUARTZ_BLOCK.some(function (c) { return c[0] === 'CHISELED_QUARTZ_BLOCK'; }) && WG.STONECUT.COPPER_BLOCK.some(function (c) { return c[0] === 'CHISELED_COPPER'; }),
+    '原石ブロック（9 個 ↔ 1 個）、クォーツの柱、シーランタン（かけら 4・クリスタル 5）、ハニカム・乾燥した昆布ブロック（燃料）、なめらかなクォーツ、石切台で模様入り');
+  var mn = WG.mining, stoneP = mn('EMERALD_ORE', { key: 'STONE_PICKAXE', n: 1 }), ironP = mn('EMERALD_ORE', { key: 'IRON_PICKAXE', n: 1 }), rf = mn('REINFORCED_DEEPSLATE', { key: 'NETHERITE_PICKAXE', n: 1 });
+  check(!stoneP.harvest && ironP.harvest && WG.ITEMS.EMERALD_ORE.drop === 'EMERALD' && WG.ORE_XP.EMERALD_ORE && rf.perTick === 0 && !rf.harvest && WG.ITEMS.SEA_LANTERN.drop === 'PRISMARINE_CRYSTALS',
+    'エメラルド鉱石は鉄のつるはしから掘れてエメラルドと経験値、補強された深層岩は壊せない、シーランタンはクリスタルを落とす');
+  // エメラルド：山のバイオームのチャンクだけに出る
+  var w7 = new WG.World('7', 'overworld'), em = 0, plain = 0, mcount = 0;
+  for (var cx = 8; cx <= 16; cx++) for (var cz = -16; cz <= -8; cz++) {
+    var ch = w7.chunk(cx, cz), bl = ch.blocks, isM = /peaks|slopes|windswept|meadow|grove|mountain/.test(WG.BIOMES[ch.biome[0]].key);
+    for (var i = 0; i < bl.length; i++) if (bl[i] === B.EMERALD_ORE || bl[i] === B.DEEPSLATE_EMERALD_ORE) { if (isM) em++; else plain++; }
+    if (isM) mcount++;
+  }
+  var pw = new WG.World('7', 'overworld'), pc = 0;
+  for (cx = -4; cx <= -1; cx++) for (cz = -4; cz <= -1; cz++) { var cb = pw.chunk(cx, cz).blocks; for (i = 0; i < cb.length; i++) if (cb[i] === B.EMERALD_ORE) pc++; }
+  check(mcount > 0 && em > mcount * 2 && pc === 0, 'エメラルド鉱石は山のバイオームだけに出る（山のチャンク ' + mcount + ' に ' + em + ' 個、原点付近 ' + pc + ' 個）');
+  // スカルクカタリスト：近くで倒れた生き物の経験値の分だけスカルクが広がり、玉は出ない
+  var sw = flatWorld(function (x, y, z) { return y <= 10 ? B.STONE : 0; }), gsc = playGame(sw);
+  sw.setBlock(3, 10, 3, B.SCULK_CATALYST);
+  gsc.walker.pos = [20.5, 11, 20.5];
+  var z1 = gsc.mobs.spawn('ZOMBIE', 1.5, 11, 1.5); z1.byPlayer = true; gsc.mobs.hurt(z1, 100, null);
+  var orbs0 = gsc.orbs.length;
+  for (i = 0; i < 30; i++) gsc.tick();
+  var sculk = 0; for (var x = -6; x <= 10; x++) for (var z = -6; z <= 10; z++) for (var y = 8; y <= 12; y++) { var id = sw.block(x, y, z); if (id === B.SCULK || id === B.SCULK_VEIN) sculk++; }
+  var zw = flatWorld(function (x, y, z) { return y <= 10 ? B.STONE : 0; }), gz2 = playGame(zw);
+  gz2.walker.pos = [20.5, 11, 20.5];
+  var z2 = gz2.mobs.spawn('ZOMBIE', 1.5, 11, 1.5); z2.byPlayer = true; gz2.mobs.hurt(z2, 100, null);
+  for (i = 0; i < 30; i++) gz2.tick();
+  check(sculk >= 3 && gsc.orbs.length === orbs0 && gz2.orbs.length > 0, 'スカルクカタリストの近くで倒れると、経験値のかわりにスカルクが ' + sculk + ' ブロック広がる（触媒がなければ経験値の玉が出る：' + gz2.orbs.length + '）');
+  // 古代都市の門の枠は補強された深層岩、床にカタリスト
+  var ac = WG.locateStructure(new WG.World('7', 'overworld'), 'ancient_city', 0, 0, 6), rfN = 0, catN = 0;
+  if (ac) ac.plan.vox.forEach(function (m) { m.forEach(function (id) { if (id === B.REINFORCED_DEEPSLATE) rfN++; if (id === B.SCULK_CATALYST) catN++; }); });
+  check(rfN >= 40 && catN >= 1, '古代都市の門の枠は補強された深層岩（' + rfN + '）、床にスカルクカタリスト（' + catN + '）');
+})();
+
 // ---- エンドシティの枝分かれ（js/endcity.js） ----
 (function () {
   var shapes = [], ok = true;

@@ -708,7 +708,7 @@ def main():
     T = {}
     EXTRA_COL = {'CHERRY_PLANKS': '#e2b4ac', 'CHERRY_LOG': '#4a2a34', 'CHERRY_LEAVES': '#eaa6c2', 'MANGROVE_PLANKS': '#7a3632', 'MANGROVE_LOG': '#54402e', 'MANGROVE_LEAVES': '#4e7e34', 'CRIMSON_PLANKS': '#7a3a4a', 'WARPED_PLANKS': '#2a6a62'}
     def col(k, face='side'):
-        if k not in info: return hx(EXTRA_COL[k])   # 新しいブロック（古い 8×8 の見た目がないもの）
+        if k in EXTRA_COL or k not in info: return hx(EXTRA_COL[k])   # 新しいブロック（古い 8×8 の見た目がないもの）
         return hx(info[k][face])
     def put(k, side, top=None, bottom=None, cut=None, all_faces=False):
         e = {'side': side, 'top': top or side, 'bottom': bottom or top or side}
@@ -2553,6 +2553,11 @@ def main():
                     for x in range(N):
                         if not sd.p[y][x]: sd.p[y][x] = list(avg)
                 e['side'] = sd
+    # ---- 段階ごとの見た目（別のファイル） ----
+    import sys as _s2, os as _o2
+    _s2.path.insert(0, _o2.path.dirname(_o2.path.abspath(__file__)))
+    import stage21
+    stage21.make(globals(), put, T, col, s)
     T['SHORT_GRASS']['top'] = T['SHORT_GRASS']['bottom'] = T['GRASS']['top']   # 真上からは草の生えた地面と同じに見せる
     # ---- 書き出し ----
     def b64(img, a=False):

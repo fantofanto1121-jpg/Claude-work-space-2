@@ -463,6 +463,13 @@
   // ロードマップ 第 19 段階：コマンドブロック・バリア・光ブロック・竜の卵
   DEF.push(['COMMAND_BLOCK', 'コマンドブロック', '#c88a5a', 'solid'], ['BARRIER', 'バリア', '#c83a3a', 'barrier'], ['DRAGON_EGG', '竜の卵', '#1a0a24', 'egg']);
   [15, 11, 7, 3].forEach(function (lv) { DEF.push(['LIGHT_' + lv, '光ブロック', '#f0e8a0', 'lightblk']); if (lv !== 15) ALIAS['LIGHT_' + lv] = 'LIGHT_15'; });
+  // ロードマップ 第 21 段階：鉱石と建材
+  DEF.push(['EMERALD_ORE', 'エメラルド鉱石', '#6c8a74', 'solid'], ['DEEPSLATE_EMERALD_ORE', '深層岩エメラルド鉱石', '#4a5e54', 'solid'],
+    ['RAW_IRON_BLOCK', '鉄の原石ブロック', '#a6876a', 'solid'], ['RAW_COPPER_BLOCK', '銅の原石ブロック', '#9a6248', 'solid'], ['RAW_GOLD_BLOCK', '金の原石ブロック', '#dca63a', 'solid'],
+    ['QUARTZ_PILLAR', 'クォーツの柱', '#e8e2da', 'solid'], ['QUARTZ_BRICKS', 'クォーツレンガ', '#e6e0d6', 'solid'], ['CHISELED_QUARTZ_BLOCK', '模様入りのクォーツブロック', '#e4ded4', 'solid'],
+    ['SMOOTH_QUARTZ', 'なめらかなクォーツ', '#ece6de', 'solid'], ['HONEYCOMB_BLOCK', 'ハニカムブロック', '#e4a030', 'solid'], ['DRIED_KELP_BLOCK', '乾燥した昆布ブロック', '#3a4a2a', 'solid'],
+    ['REINFORCED_DEEPSLATE', '補強された深層岩', '#4c524e', 'solid'], ['CHISELED_COPPER', '模様入りの銅', '#b86a4a', 'solid'],
+    ['SCULK_CATALYST', 'スカルクカタリスト', '#2a3a3a', 'solid'], ['SCULK_VEIN', 'スカルクの脈', '#0e3a42', 'carpet']);
 
   WG.WOOL_COLORS = WOOL_COLORS;
   WG.SHAPE_MATS = SHAPE_MATS; WG.WOODS = WOODS;
@@ -511,8 +518,9 @@
   }
   var CUT = [];
   var RGB = [], RGB_FACE = [], PIX = [], OPAQUE = new Uint8Array(N), KIND = [], EMIT = new Float32Array(N), TINT = new Uint8Array(N);
+  WG.BLOCK_DEF_HEX = {};   // 決めた色（見た目を作る道具 tools/blockart が、古い見た目のない新しいブロックの土台に使う）
   DEF.forEach(function (d, id) {
-    B[d[0]] = id;
+    B[d[0]] = id; WG.BLOCK_DEF_HEX[d[0]] = d[2];
     LIST.push({ id: id, key: d[0], name: d[1], kind: d[3] });
     KIND[id] = d[3];
     EMIT[id] = d[4] || 0;
@@ -604,6 +612,7 @@
   [B.SNOW_LAYER, B.LILY_PAD, B.BAMBOO].forEach(function (id) { LIGHT_BLOCK[id] = 0; }); LIGHT_EMIT[B.LINKED_CHEST] = 7;
   LIST.forEach(function (b) { if (/_STAINED_GLASS$/.test(b.key)) { OPAQUE[b.id] = 0; LIGHT_BLOCK[b.id] = 0; } });
   OPAQUE[B.TINTED_GLASS] = 0; LIGHT_BLOCK[B.TINTED_GLASS] = 15;   // 遮光ガラス：透けて見えるが、光は通さない
+  LIGHT_EMIT[B.SCULK_CATALYST] = 6;
   LIGHT_EMIT[B.CAVE_VINES_LIT] = 14; LIGHT_EMIT[B.SPORE_BLOSSOM] = 2; LIGHT_EMIT[B.GLOW_LICHEN] = LIGHT_EMIT[B.GLOW_LICHEN_C] = 7;
   [1, 2, 3, 4].forEach(function (n) { LIGHT_EMIT[B['CANDLE_' + n + '_LIT']] = 3 * n; LIGHT_EMIT[B['SEA_PICKLE_' + n]] = 3 + 3 * n; });
   LIGHT_EMIT[B.CANDLE_CAKE_LIT] = 3; LIGHT_EMIT[B.SOUL_TORCH] = 10; ['N', 'E', 'S', 'W'].forEach(function (d) { LIGHT_EMIT[B['SOUL_WALL_TORCH_' + d]] = 10; });
