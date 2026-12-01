@@ -2298,6 +2298,37 @@ console.log('\n仕上げ 2');
     '軋み木を叩くと心臓から樹脂の塊がこぼれる。樹脂ブロック・樹脂のレンガ、サボテンの花→桃色・開いたアイブロッサム→橙色の染料');
 })();
 
+// ---- 第 26 段階：空の友だち（js/sky26.js） ----
+(function () {
+  var i, M = WG.Craft.match, T = 'GHAST_TEAR';
+  var dg = M([T, T, T, T, 'SOUL_SAND', T, T, T, T], 3), ft = M(['FLINT', 'FLINT', null, 'OAK_PLANKS', 'OAK_PLANKS', null, 'OAK_PLANKS', 'OAK_PLANKS', null], 3);
+  // 乾いた泣き霊を水の中に置くと、4 段階でふくらんで子どもの笑い霊が生まれる。水がなければふくらまない
+  var w = flatWorld(function (x, y, z) { return y <= 9 ? B.STONE : y === 10 ? (x < 5 ? B.WATER : B.STONE) : 0; }), g = playGame(w); g.setMode('survival');
+  g.walker.pos = [20.5, 11, 20.5];
+  g.inv.slots[0] = { key: 'DRIED_GHAST', n: 2 }; g.inv.sel = 0;
+  g.walker.target = { id: B.STONE, x: 2, y: 9, z: 2, px: 2, py: 10, pz: 2 }; w.setBlock(2, 10, 2, B.WATER); g.place();   // 水の中
+  g.walker.target = { id: B.STONE, x: 8, y: 10, z: 8, px: 8, py: 11, pz: 8 }; g.place();   // 乾いた所
+  var stages = {};
+  for (i = 0; i < 20 * 250; i++) { g.tick(); var k = WG.BLOCKS[w.block(2, 10, 2)].key; stages[k] = 1; }
+  var baby = g.mobs.list.filter(function (m) { return m.type === 'HAPPY_GHAST' && m.baby > 0; })[0];
+  check(dg && dg.key === 'DRIED_GHAST' && ft && ft.key === 'FLETCHING_TABLE' && stages.DRIED_GHAST_1 && stages.DRIED_GHAST_3 && baby && w.block(8, 11, 8) === B.DRIED_GHAST_0 && WG.isWater(w.block(2, 10, 2)),
+    '乾いた泣き霊（涙 8 個＋ソウルサンド）は水の中で 4 段階ふくらみ、子どもの笑い霊が生まれる（乾いた所ではそのまま）。矢細工台も作れる');
+  // 笑い霊：ハーネスを付けて乗ると、見ている向き（上も）へ飛ぶ
+  var aw = flatWorld(function (x, y, z) { return y <= 10 ? B.STONE : 0; }), ga = playGame(aw); ga.setMode('survival');
+  ga.walker.pos = [0.5, 11, 0.5];
+  var hg = ga.mobs.spawn('HAPPY_GHAST', 4.5, 15, 4.5); hg.baby = 0;
+  ga.inv.slots[0] = { key: 'HARNESS', n: 1 }; ga.inv.sel = 0; ga.mobs.target = { mob: hg }; ga.use();
+  var harnessed = hg.harness && !ga.inv.slots[0];
+  ga.mobs.target = { mob: hg }; ga.use(); ga.mobs.target = null;
+  var riding = ga.riding === hg;
+  ga.walker.yaw = -Math.PI / 2; ga.walker.pitch = 0.5; ga.walker.keys = { KeyW: true };   // 東・上を見る
+  var x0 = hg.x, y0 = hg.y;
+  for (i = 0; i < 100; i++) ga.tick();
+  check(harnessed && riding && hg.x - x0 > 5 && hg.y - y0 > 2, '笑い霊：ハーネスを付けて乗ると、見ている向きへ飛ぶ（5 秒で東へ ' + (hg.x - x0).toFixed(1) + '、上へ ' + (hg.y - y0).toFixed(1) + '）');
+  // 矢師がいる
+  check(WG.VILLAGER_PROFS.FLETCHER && WG.VILLAGER_PROF_KEYS.indexOf('FLETCHER') >= 0, '村人に矢師（棒・火打石・糸を買い、矢・弓・クロスボウを売る）');
+})();
+
 // ---- エンドシティの枝分かれ（js/endcity.js） ----
 (function () {
   var shapes = [], ok = true;

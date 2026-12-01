@@ -479,6 +479,9 @@
     ['FIREFLY_BUSH', 'ホタルの茂み', '#4a6a2a', 'plant'], ['CACTUS_FLOWER', 'サボテンの花', '#e88ab8', 'plant'], ['SHORT_DRY_GRASS', '短い枯れ草', '#c8a86a', 'plant'],
     ['TALL_DRY_GRASS', '背の高い枯れ草', '#c0a060', 'plant'], ['EYEBLOSSOM_CLOSED', 'アイブロッサム', '#8a8a8a', 'plant'], ['EYEBLOSSOM_OPEN', 'アイブロッサム', '#e8e4dc', 'plant'],
     ['RESIN_BLOCK', '樹脂ブロック', '#e07a28', 'solid'], ['RESIN_BRICKS', '樹脂のレンガ', '#d06a22', 'solid'], ['CHISELED_RESIN_BRICKS', '模様入りの樹脂のレンガ', '#c86420', 'solid']);
+  // ロードマップ 第 26 段階：乾いた泣き霊（水を吸って 0〜3 段階）・矢細工台
+  for (var dg = 0; dg <= 3; dg++) DEF.push(['DRIED_GHAST_' + dg, '乾いた泣き霊', '#8a8078', 'solid']);
+  DEF.push(['FLETCHING_TABLE', '矢細工台', '#b8a070', 'solid']);
 
   WG.WOOL_COLORS = WOOL_COLORS;
   WG.SHAPE_MATS = SHAPE_MATS; WG.WOODS = WOODS;

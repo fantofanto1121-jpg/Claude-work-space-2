@@ -451,3 +451,8 @@ D['RESIN_CLUMP'] = (['................', '................', '................',
                      '..AAAAAAACAA....', '...AAAAAAAA.....', '....AAAAAA......', '......AA........'], {'A': ramp_from('#e07a28'), 'B': ramp_from('#ffd090'), 'C': ramp_from('#a04a10')})
 D['RESIN_BRICK'] = (['................', '................', '................', '................', '................', '..AAAAAAAAAAA...', '.ABBBBBBBBBBAA..', '.ABAAAAAAAAAAA..',
                      '.AAAAAAAAAAAAA..', '.AAAAAAAAAAAAA..', '..AAAAAAAAAAA...'], {'A': ramp_from('#d06a22'), 'B': ramp_from('#f0a060')})
+
+# ---- ロードマップ 第 26 段階：笑い霊の卵・ハーネス ----
+D['SPAWN_EGG_HAPPY_GHAST'] = (EGG, {'A': ramp_from('#f6f4f0'), 'B': ramp_from('#6a9ac8')}, {}, [], [(x, y, 'B') for x, y in SPOTS])
+D['HARNESS'] = (['................', '................', '..AAAAAAAAAAAA..', '..ABBBBBBBBBBA..', '..AAAAAAAAAAAA..', '...C........C...', '...C........C...', '...C........C...',
+                 '..DDD......DDD..', '..DCD......DCD..', '..DDD......DDD..'], {'A': ramp_from('#8a5a3a'), 'B': ramp_from('#e8e4dc'), 'C': ramp_from('#5a3a24'), 'D': ramp_from('#8ab8e0')})

@@ -26,6 +26,7 @@
       [[E, 1], null, ['LAPIS', 1]], [[E, 4], null, ['GLOWSTONE', 1]], [[E, 3], null, ['GLASS_BOTTLE', 4]]]]
   };
   var PROF_KEYS = Object.keys(PROFS);
+  WG.VILLAGER_PROF_KEYS = PROF_KEYS;   // 後の段階で職業を足すとき（js/sky26.js の矢師）
   WG.VILLAGER_PROFS = PROFS;
 
   function hexRGB(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
