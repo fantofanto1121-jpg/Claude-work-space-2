@@ -2262,6 +2262,40 @@ console.log('\n仕上げ 2');
   check(outOfWater() && cow.x > 7, '水に落ちた牛は浮かんで近くの岸へ泳ぎ、陸に上がる（x ' + cow.x.toFixed(1) + '、y ' + cow.y.toFixed(1) + '）');
 })();
 
+// ---- 第 25 段階：新しい草花（js/plants25.js） ----
+(function () {
+  var i;
+  // 生成：森に落ち葉、砂漠にサボテンの花と枯れ草、青白い庭にアイブロッサム（シード 7 のあちこちのチャンクを数える）
+  var w = new WG.World('7', 'overworld'), cnt = {}, byB = {};
+  ['LEAF_LITTER', 'WILDFLOWERS', 'BUSH', 'FIREFLY_BUSH', 'CACTUS_FLOWER', 'SHORT_DRY_GRASS', 'TALL_DRY_GRASS', 'EYEBLOSSOM_CLOSED'].forEach(function (k) { cnt[k] = 0; });
+  for (var cx = -40; cx <= 40; cx += 4) for (var cz = -40; cz <= 40; cz += 4) {
+    var ch = w.chunk(cx, cz, true), bl = ch.blocks;
+    for (i = 0; i < bl.length; i++) { var k = WG.BLOCKS[bl[i]].key; if (cnt[k] != null) { cnt[k]++; var bk = WG.BIOMES[ch.biome[i & 255]].key; (byB[k] = byB[k] || {})[bk] = 1; } }
+  }
+  var okPlace = (!byB.CACTUS_FLOWER || Object.keys(byB.CACTUS_FLOWER).every(function (b) { return b === 'desert'; })) && (!byB.EYEBLOSSOM_CLOSED || Object.keys(byB.EYEBLOSSOM_CLOSED).every(function (b) { return b === 'pale_garden'; }));
+  var kinds = Object.keys(cnt).filter(function (k) { return cnt[k] > 0; });
+  check(kinds.length >= 6 && okPlace, '新しい草花が土地ごとに生える（' + kinds.map(function (k) { return k + ' ' + cnt[k]; }).join('・') + '）');
+  // アイブロッサムは夜に開き、昼に閉じる。ホタルの茂みは夜に光の粒を出す
+  var ew = flatWorld(function (x, y, z) { return y <= 10 ? B.GRASS : 0; }), ge = playGame(ew);
+  ew.setBlock(3, 11, 3, B.EYEBLOSSOM_CLOSED); ew.setBlock(5, 11, 3, B.FIREFLY_BUSH); ge.walker.pos = [0.5, 11, 0.5];
+  if (ge.setTime) ge.setTime(18000);
+  for (i = 0; i < 400; i++) ge.tick();
+  var opened = ew.block(3, 11, 3) === B.EYEBLOSSOM_OPEN, glow = (ge.particles || []).some(function (p) { return p.glow && p.c[1] === 250; });
+  if (ge.setTime) ge.setTime(6000);
+  for (i = 0; i < 400; i++) ge.tick();
+  var closed = ew.block(3, 11, 3) === B.EYEBLOSSOM_CLOSED;
+  check(opened && closed && glow && WG.LIGHT_EMIT[B.FIREFLY_BUSH] > 0, 'アイブロッサムは夜に開き昼に閉じる、ホタルの茂みは夜に光の粒を出し、ほのかに光る');
+  // 樹脂：軋み木を叩くと心臓から樹脂の塊。レシピ
+  var rw = flatWorld(function (x, y, z) { return y <= 10 ? B.GRASS : 0; }), gr = playGame(rw); gr.walker.pos = [0.5, 11, 0.5];
+  rw.setBlock(8, 11, 8, B.CREAKING_HEART);
+  gr.mobs._swap = true; var ct = gr.mobs.spawn('CREAKING_TREE', 4.5, 11, 4.5); gr.mobs._swap = false; ct.heart = [8, 11, 8];
+  gr.mobs.hurt(ct, 1, [0.5, 0.5]);
+  var resin = gr.entities.some(function (e) { return e.key === 'RESIN_CLUMP'; }), M = WG.Craft.match, R = 'RESIN_CLUMP';
+  var rb = M([R, R, R, R, R, R, R, R, R], 3), dye = M(['CACTUS_FLOWER', null, null, null, null, null, null, null, null], 3);
+  check(resin && rb && rb.key === 'RESIN_BLOCK' && WG.Craft.SMELT.RESIN_CLUMP === 'RESIN_BRICK' && dye && dye.key === 'PINK_DYE' && M(['EYEBLOSSOM_OPEN', null, null, null, null, null, null, null, null], 3).key === 'ORANGE_DYE',
+    '軋み木を叩くと心臓から樹脂の塊がこぼれる。樹脂ブロック・樹脂のレンガ、サボテンの花→桃色・開いたアイブロッサム→橙色の染料');
+})();
+
 // ---- エンドシティの枝分かれ（js/endcity.js） ----
 (function () {
   var shapes = [], ok = true;

@@ -445,3 +445,9 @@ for _k, _c in [('COD_BUCKET', '#b0906a'), ('SALMON_BUCKET', '#b84a3a'), ('PUFFER
 _eg = D['EGG']
 D['BLUE_EGG'] = (_eg[0], dict(_eg[1], A=ramp_from('#a8c8e0')), *_eg[2:])
 D['BROWN_EGG'] = (_eg[0], dict(_eg[1], A=ramp_from('#c08a5a')), *_eg[2:])
+
+# ---- ロードマップ 第 25 段階：樹脂 ----
+D['RESIN_CLUMP'] = (['................', '................', '................', '......AAA.......', '....AAAAAA......', '...AABAAAAA.....', '...ABBAAAAAA....', '..AAAAAAAAAA....',
+                     '..AAAAAAACAA....', '...AAAAAAAA.....', '....AAAAAA......', '......AA........'], {'A': ramp_from('#e07a28'), 'B': ramp_from('#ffd090'), 'C': ramp_from('#a04a10')})
+D['RESIN_BRICK'] = (['................', '................', '................', '................', '................', '..AAAAAAAAAAA...', '.ABBBBBBBBBBAA..', '.ABAAAAAAAAAAA..',
+                     '.AAAAAAAAAAAAA..', '.AAAAAAAAAAAAA..', '..AAAAAAAAAAA...'], {'A': ramp_from('#d06a22'), 'B': ramp_from('#f0a060')})

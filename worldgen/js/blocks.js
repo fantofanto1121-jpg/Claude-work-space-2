@@ -474,6 +474,11 @@
   for (var te = 1; te <= 4; te++) for (var ts = 0; ts <= 2; ts++) { DEF.push(['TURTLE_EGG_' + te + '_' + ts, 'カメの卵', '#e8e4cc', 'tegg']); if (te > 1) ALIAS['TURTLE_EGG_' + te + '_' + ts] = 'TURTLE_EGG_1_' + ts; }
   DEF.push(['FROGSPAWN', 'カエルの卵', '#6a6a5a', 'lily']);
   for (var se = 0; se <= 2; se++) DEF.push(['SNIFFER_EGG_' + se, '大鼻獣の卵', '#a84a32', 'egg']);
+  // ロードマップ 第 25 段階：新しい草花と樹脂
+  DEF.push(['LEAF_LITTER', '落ち葉', '#a8743a', 'carpet'], ['WILDFLOWERS', '野の花', '#e8d060', 'carpet'], ['BUSH', '低木', '#5a8a3a', 'plant'],
+    ['FIREFLY_BUSH', 'ホタルの茂み', '#4a6a2a', 'plant'], ['CACTUS_FLOWER', 'サボテンの花', '#e88ab8', 'plant'], ['SHORT_DRY_GRASS', '短い枯れ草', '#c8a86a', 'plant'],
+    ['TALL_DRY_GRASS', '背の高い枯れ草', '#c0a060', 'plant'], ['EYEBLOSSOM_CLOSED', 'アイブロッサム', '#8a8a8a', 'plant'], ['EYEBLOSSOM_OPEN', 'アイブロッサム', '#e8e4dc', 'plant'],
+    ['RESIN_BLOCK', '樹脂ブロック', '#e07a28', 'solid'], ['RESIN_BRICKS', '樹脂のレンガ', '#d06a22', 'solid'], ['CHISELED_RESIN_BRICKS', '模様入りの樹脂のレンガ', '#c86420', 'solid']);
 
   WG.WOOL_COLORS = WOOL_COLORS;
   WG.SHAPE_MATS = SHAPE_MATS; WG.WOODS = WOODS;
@@ -617,6 +622,7 @@
   LIST.forEach(function (b) { if (/_STAINED_GLASS$/.test(b.key)) { OPAQUE[b.id] = 0; LIGHT_BLOCK[b.id] = 0; } });
   OPAQUE[B.TINTED_GLASS] = 0; LIGHT_BLOCK[B.TINTED_GLASS] = 15;   // 遮光ガラス：透けて見えるが、光は通さない
   LIGHT_EMIT[B.SCULK_CATALYST] = 6;
+  LIGHT_EMIT[B.FIREFLY_BUSH] = 2;
   LIGHT_EMIT[B.CAVE_VINES_LIT] = 14; LIGHT_EMIT[B.SPORE_BLOSSOM] = 2; LIGHT_EMIT[B.GLOW_LICHEN] = LIGHT_EMIT[B.GLOW_LICHEN_C] = 7;
   [1, 2, 3, 4].forEach(function (n) { LIGHT_EMIT[B['CANDLE_' + n + '_LIT']] = 3 * n; LIGHT_EMIT[B['SEA_PICKLE_' + n]] = 3 + 3 * n; });
   LIGHT_EMIT[B.CANDLE_CAKE_LIT] = 3; LIGHT_EMIT[B.SOUL_TORCH] = 10; ['N', 'E', 'S', 'W'].forEach(function (d) { LIGHT_EMIT[B['SOUL_WALL_TORCH_' + d]] = 10; });
