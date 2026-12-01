@@ -34,7 +34,7 @@
     ['ancient_city', '古代都市', 'struct', 'overworld', -251, 982, -50, 'inside'],
     ['fortress', 'ネザー要塞', 'struct', 'nether', 134, 140, 68, 'inside'],
     ['bastion', 'ピグリンの砦', 'struct', 'nether', 140, -133, 49, 'inside'],
-    ['city', 'エンドシティ', 'struct', 'end', -290, 561, 82, 'above']
+    ['city', 'エンドシティ', 'struct', 'end', -290, 561, 82, 'far']
   ];
   var LIST = PLACES.map(function (p) { return { id: p[0], name: p[1], group: p[2], seed: SEED, dim: p[3], x: p[4], z: p[5], y: p[6], view: p[7] }; });
   LIST.push({ id: 'all_blocks', name: 'すべてのブロック（平ら）', group: 'test', seed: BLOCK_SEED, dim: 'overworld', x: -4, z: -4, y: 66, view: 'grid' });
@@ -50,6 +50,7 @@
     if (t.view === 'peak') return { mode: 'creative', pos: [t.x + 0.5, y + 8, t.z + 0.5], yaw: 0, pitch: -0.35, fly: true };
     if (t.view === 'inside') return { mode: 'spectator', pos: [t.x + 0.5, y + 1.6, t.z + 0.5], yaw: 0, pitch: -0.1, fly: true };
     if (t.view === 'grid') return { mode: 'creative', pos: [t.x + 0.5, y, t.z + 0.5], yaw: -Math.PI * 0.75, pitch: -0.3, fly: true };
+    if (t.view === 'far') return { mode: 'creative', pos: [t.x + 36.5, y + 24, t.z + 34.5], yaw: Math.PI / 4, pitch: -0.2, fly: true };
     return { mode: 'creative', pos: [t.x + 0.5, y + 26, t.z + 34.5], yaw: 0, pitch: -0.55, fly: true };
   };
 
