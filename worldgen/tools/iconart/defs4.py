@@ -440,3 +440,8 @@ for _k, _c in [('COD_BUCKET', '#b0906a'), ('SALMON_BUCKET', '#b84a3a'), ('PUFFER
     for (_x, _y) in [(6, 6), (7, 6), (8, 6), (9, 6), (7, 7), (8, 7), (5, 5), (10, 5)]:
         if _y < len(_rows) and _rows[_y][_x] != '.': _rows[_y][_x] = 'Q'
     D[_k] = (["".join(r) for r in _rows], dict(_wb[1], Q=ramp_from(_c)), *_wb[2:])
+
+# ---- ロードマップ 第 24 段階：青い卵・茶色の卵 ----
+_eg = D['EGG']
+D['BLUE_EGG'] = (_eg[0], dict(_eg[1], A=ramp_from('#a8c8e0')), *_eg[2:])
+D['BROWN_EGG'] = (_eg[0], dict(_eg[1], A=ramp_from('#c08a5a')), *_eg[2:])

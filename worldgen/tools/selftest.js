@@ -2214,6 +2214,53 @@ console.log('\n仕上げ 2');
     '生き物入りのバケツ：水入りバケツでアホロートルをすくい、置くと水といっしょに同じ色で出てくる（空のバケツが残る）');
 })();
 
+// ---- 第 24 段階：生き物の暮らし（js/life24.js） ----
+(function () {
+  var i;
+  // 色違い：寒い土地の豚、暖かい土地の牛。子は親と同じ
+  function biomeWorld(bk) { var w = flatWorld(function (x, y, z) { return y <= 10 ? B.GRASS : 0; }); var bi = WG.BIOMES.findIndex(function (b) { return b.key === bk; }); w.biomeAt = function () { return bi; }; return w; }
+  var cw = biomeWorld('snowy_plains'), gc = playGame(cw); gc.walker.pos = [30.5, 11, 30.5];
+  var cp = gc.mobs.spawn('PIG', 2.5, 11, 2.5), cp2 = gc.mobs.spawn('PIG', 3.5, 11, 2.5);
+  var ww = biomeWorld('desert'), gw = playGame(ww); gw.walker.pos = [30.5, 11, 30.5];
+  var wc = gw.mobs.spawn('COW', 2.5, 11, 2.5), wch = gw.mobs.spawn('CHICKEN', 4.5, 11, 4.5);
+  var tw = biomeWorld('plains'), gt = playGame(tw); var tp = gt.mobs.spawn('PIG', 2.5, 11, 2.5);
+  var kid = gc.mobs.breed(cp, cp2);
+  check(cp.variant === 'cold' && wc.variant === 'warm' && wch.variant === 'warm' && !tp.variant && kid && kid.variant === 'cold' && WG.MOB_MODELS.PIG_COLD && WG.MOB_MODELS.COW_WARM,
+    '家畜の色違い：雪原の豚は寒い土地の見た目、砂漠の牛・鶏は暖かい土地の見た目、平原はふつう。子は親と同じ');
+  // 暖かい土地の鶏は茶色の卵を産み、投げると同じ色違いのひよこ
+  wch.eggT = 2; for (i = 0; i < 4; i++) gw.tick();
+  var brown = gw.entities.some(function (e) { return e.key === 'BROWN_EGG'; });
+  var rnd0 = Math.random; Math.random = function () { return 0.01; };
+  try { gw.splash({ key: 'BLUE_EGG', x: 6.5, y: 11.2, z: 6.5 }); } finally { Math.random = rnd0; }
+  var chick = gw.mobs.list.filter(function (m) { return m.type === 'CHICKEN' && m.baby > 0; })[0];
+  var cake = WG.Craft.match(['MILK_BUCKET', 'MILK_BUCKET', 'MILK_BUCKET', 'SUGAR', 'BROWN_EGG', 'SUGAR', 'WHEAT', 'WHEAT', 'WHEAT'], 3);
+  check(brown && chick && chick.variant === 'cold' && cake && cake.key === 'CAKE', '暖かい土地の鶏は茶色の卵を産む、青い卵を投げると寒い土地のひよこ、色違いの卵でもケーキが作れる');
+  // バイオームごとの群れ（雪原ではウサギ、キノコ島ではキノコ牛）と、キノコ島の地上には敵がわかない
+  var counts = {};
+  ['snowy_plains', 'mushroom_fields', 'badlands'].forEach(function (bk) {
+    var w = flatWorld(function (x, y, z) { return y <= 10 ? (bk === 'mushroom_fields' ? B.MYCELIUM : bk === 'badlands' ? B.RED_SAND : B.SNOW_BLOCK) : 0; });
+    var bi = WG.BIOMES.findIndex(function (b) { return b.key === bk; }); w.biomeAt = function () { return bi; }; w.populated = new Set(); w.spawners = new Map();
+    w.chunk = function (cx, cz) { var hm = new Int16Array(256).fill(10), bl = new Uint16Array(256 * 256); for (var q = 0; q < 256; q++) for (var y = 0; y <= 10; y++) bl[((y - 0) << 8) | q] = w.block(0, y, 0); return { hmap: hm, blocks: bl }; };
+    w.minY = 0;
+    var g = playGame(w); g.walker.pos = [8.5, 11, 8.5];
+    var r0 = Math.random, n = 0; Math.random = function () { n++; return n % 7 === 1 ? 0.01 : r0(); };
+    try { for (var c = 0; c < 30; c++) g.mobs.populate(c, 0); } finally { Math.random = r0; }
+    counts[bk] = {}; g.mobs.list.forEach(function (m) { counts[bk][m.type] = (counts[bk][m.type] || 0) + 1; });
+    if (bk === 'mushroom_fields') {
+      g.mobs.list.length = 0; g._natural = true; g.mobs._natural = true; var z0 = g.mobs.spawn('ZOMBIE', 3.5, 70, 3.5); g.mobs._natural = false;
+      counts.mushroomZombie = z0 ? 1 : 0;
+    }
+  });
+  check(counts.snowy_plains.RABBIT > 0 && counts.mushroom_fields.MUSHROOM_COW > 0 && !counts.mushroom_fields.PIG && !counts.mushroom_fields.COW && counts.badlands.ARMOR_ROLLER > 0 && counts.mushroomZombie === 0,
+    'バイオームごとの群れ：雪原にウサギ（' + counts.snowy_plains.RABBIT + '）、キノコ島はキノコ牛だけ（' + counts.mushroom_fields.MUSHROOM_COW + '）、荒野にアルマジロ（' + counts.badlands.ARMOR_ROLLER + '）、キノコ島の地上に敵はわかない');
+  // 水に落ちた牛は岸へ泳いで上がる
+  var sw = flatWorld(function (x, y, z) { return y <= 6 ? B.STONE : y <= 10 ? (x < 8 ? B.WATER : (y <= 10 ? B.GRASS : 0)) : 0; }), gs = playGame(sw);
+  gs.walker.pos = [40.5, 11, 40.5];
+  var cow = gs.mobs.spawn('COW', 2.5, 9, 2.5); cow.ai.tx = null;
+  for (i = 0; i < 400 && cow.x < 8; i++) gs.tick();
+  check(cow.x >= 8 && cow.y >= 10.9, '水に落ちた牛は浮かんで近くの岸へ泳ぎ、陸に上がる（x ' + cow.x.toFixed(1) + '、y ' + cow.y.toFixed(1) + '）');
+})();
+
 // ---- エンドシティの枝分かれ（js/endcity.js） ----
 (function () {
   var shapes = [], ok = true;
