@@ -418,3 +418,10 @@ for _k, _m in [('CRIMSON', 'crimson'), ('WARPED', 'warped')]:
     _r, _fr, _fx, _mk = _d3n.door(_m)
     _fx = dict(_fx); _fx['p'] = _d3n.RR[_m][1]
     D[_k + '_DOOR'] = (_r, _fr, _fx, _mk)
+
+# ---- ロードマップ 第 21〜22 段階：プリズマリンクリスタル・ゾンビ化した豚人の卵・歪んだキノコ付きの棒 ----
+D['SPAWN_EGG_ZOMBIE_PIGLIN'] = (EGG, {'A': ramp_from('#c69488'), 'B': ramp_from('#5e7a4a')}, {}, [], [(x, y, 'B') for x, y in SPOTS])
+_cs = D['CARROT_ON_A_STICK']
+D['WARPED_FUNGUS_ON_A_STICK'] = (_cs[0], dict(_cs[1], C=ramp_from('#2a8a7a'), L=ramp_from('#c84a3a')), *_cs[2:])
+D['PRISMARINE_CRYSTALS'] = (['................', '.......A........', '......AAA.......', '.....AABAA......', '....AABBBAA.....', '...AABBBBBAA....', '..AABBBCBBBAA...', '...AABBBBBAA....',
+                             '....AABBBAA.....', '.....AABAA......', '......AAA.......', '.......A........'], {'A': ramp_from('#5a9a8a'), 'B': ramp_from('#a8e4d4'), 'C': ramp_from('#f4fff8')})

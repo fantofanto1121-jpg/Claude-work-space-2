@@ -2107,6 +2107,52 @@ console.log('\n仕上げ 2');
   check(rfN >= 40 && catN >= 1, '古代都市の門の枠は補強された深層岩（' + rfN + '）、床にスカルクカタリスト（' + catN + '）');
 })();
 
+// ---- 第 22 段階：ネザーの住人（js/nether22.js） ----
+(function () {
+  var nw = flatWorld(function (x, y, z) { return y <= 10 ? B.NETHERRACK : 0; }); nw.dimKey = 'nether';
+  var gn = playGame(nw); gn.setMode('survival'); gn.walker.pos = [0.5, 11, 0.5]; gn.walker.prev = gn.walker.pos.slice();
+  gn.mobs.spawnTick = function () {};
+  var zs = [0, 1, 2, 3].map(function (i) { return gn.mobs.spawn('ZOMBIE_PIGLIN', 6.5 + i, 11, 6.5); }), far = gn.mobs.spawn('ZOMBIE_PIGLIN', 40.5, 11, 40.5);
+  var h0 = gn.health, i;
+  for (i = 0; i < 100; i++) gn.tick();
+  var calm = gn.health === h0 && !zs.some(function (m) { return m.angry; });
+  gn.mobs.hurt(zs[0], 1, [0.5, 0.5]);
+  var group = zs.every(function (m) { return m.angry; }) && !far.angry;
+  for (i = 0; i < 200; i++) gn.tick();
+  var hit = gn.health < h0;
+  for (i = 0; i < 1000; i++) { gn.tick(); gn.health = 20; }
+  var settled = zs.filter(function (m) { return !m.dead; }).every(function (m) { return !m.angry; });
+  check(calm && group && hit && settled, 'ゾンビ化した豚人：ふだんは襲わない、1 体を叩くと近くの仲間もいっしょに怒って襲う（遠くの仲間は怒らない）、しばらくすると静まる');
+  // 地上に出た豚人は 15 秒でゾンビ化、雷に打たれた豚もゾンビ化した豚人に
+  var ow = flatWorld(function (x, y, z) { return y <= 10 ? B.STONE : 0; }), go = playGame(ow);
+  go.walker.pos = [0.5, 11, 0.5]; var pg = go.mobs.spawn('PIGLIN', 4.5, 11, 4.5);
+  for (i = 0; i < 320; i++) go.tick();
+  var zp = go.mobs.list.some(function (m) { return m.type === 'ZOMBIE_PIGLIN'; }) && !go.mobs.list.some(function (m) { return m.type === 'PIGLIN'; });
+  var pig = go.mobs.spawn('PIG', 8.5, 11, 8.5); go._bolt = true; go.mobs.hurt(pig, 5, null); go._bolt = false; go.tick();
+  var lz = go.mobs.list.filter(function (m) { return m.type === 'ZOMBIE_PIGLIN'; }).length === 2 && !go.mobs.list.some(function (m) { return m.type === 'PIG'; });
+  check(zp && lz, '地上に出た豚人は 15 秒でゾンビ化する、雷に打たれた豚はゾンビ化した豚人になる');
+  // 豚人は落ちた金インゴットを拾って交換する。交換の品は重み付き（黒曜石・砂利 など多く、本はまれ）
+  var pw = flatWorld(function (x, y, z) { return y <= 10 ? B.NETHERRACK : 0; }); pw.dimKey = 'nether';
+  var gp = playGame(pw); gp.setMode('creative'); gp.walker.pos = [0.5, 11, 0.5];
+  var pl = gp.mobs.spawn('PIGLIN', 5.5, 11, 5.5); gp.spawnItem('GOLD_INGOT', 1, 5.5, 11.2, 5.5, 0, 0);
+  for (i = 0; i < 200; i++) gp.tick();
+  var got = gp.entities.filter(function (e) { return e.key !== 'GOLD_INGOT'; }).length > 0 && !gp.entities.some(function (e) { return e.key === 'GOLD_INGOT'; });
+  var cnt = {}; for (i = 0; i < 4590; i++) { var b = WG.barterPick(); cnt[b[0]] = (cnt[b[0]] || 0) + 1; }
+  check(got && cnt.OBSIDIAN > 300 && cnt.OBSIDIAN < 500 && cnt.ENCHANTED_BOOK < 110,
+    '豚人は落ちた金を拾って交換する、交換の品は Minecraft と同じ重み（4590 回で黒曜石 ' + cnt.OBSIDIAN + '・本 ' + (cnt.ENCHANTED_BOOK || 0) + '）');
+  // 溶岩渡り：鞍と歪んだキノコ付きの棒で、見ている向きへ進む。棒がなければ動かない
+  var r1 = WG.Craft.match(['FISHING_ROD', 'WARPED_FUNGUS', null, null, null, null, null, null, null], 3);
+  var lw = flatWorld(function (x, y, z) { return y <= 9 ? B.NETHERRACK : y === 10 ? B.LAVA : 0; }); lw.dimKey = 'nether';
+  var gl = playGame(lw); gl.setMode('creative'); var st = gl.mobs.spawn('STRIDER', 0.5, 11, 0.5); st.saddled = true;
+  gl.mount(st); gl.inv.slots[0] = null; gl.inv.sel = 0; gl.walker.yaw = -Math.PI / 2;   // 東を向く
+  var x0 = st.x; for (i = 0; i < 60; i++) gl.tick();
+  var idle = Math.abs(st.x - x0);
+  gl.inv.slots[0] = { key: 'WARPED_FUNGUS_ON_A_STICK', n: 1 }; x0 = st.x;
+  for (i = 0; i < 60; i++) gl.tick();
+  check(r1 && r1.key === 'WARPED_FUNGUS_ON_A_STICK' && gl.riding === st && idle < 0.5 && st.x - x0 > 3,
+    '溶岩渡り：歪んだキノコ付きの棒（釣り竿＋歪んだキノコ）で見ている向きへ進む（3 秒で ' + (st.x - x0).toFixed(1) + '）、棒がなければ動かない（' + idle.toFixed(2) + '）');
+})();
+
 // ---- エンドシティの枝分かれ（js/endcity.js） ----
 (function () {
   var shapes = [], ok = true;

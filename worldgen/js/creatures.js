@@ -238,6 +238,17 @@
         return 'done';
       }
       if (!m.saddled) return 'done';
+      // 溶岩渡りは、歪んだキノコ付きの棒を持っていると見ている向きへ進む（棒がなければ動かない）
+      if (m.type === 'STRIDER') {
+        var hs = g.inv.held && g.inv.held();
+        if (!hs || hs.key !== 'WARPED_FUNGUS_ON_A_STICK') return 'done';
+        var onLava = WG.isLava(wd.block(Math.floor(m.x), Math.floor(m.y - 0.05), Math.floor(m.z))), sp2 = onLava ? 0.16 : 0.07;
+        var lx = -Math.sin(w.yaw), lz = -Math.cos(w.yaw);
+        m.vx += (lx * sp2 - m.vx) * 0.4; m.vz += (lz * sp2 - m.vz) * 0.4; m.yaw = Math.atan2(lx, lz);
+        if (m.age % 200 === 0 && g.mode === 'survival' && g.wearItem) g.wearItem(g.inv.sel, 1);
+        if (m.collided && m.ground) m.vy = Math.max(m.vy, 0.42);
+        return 'done';
+      }
       var c = m.ctrl || {}, fx = -Math.sin(w.yaw), fz = -Math.cos(w.yaw), rx = Math.cos(w.yaw), rz = -Math.sin(w.yaw);
       var spd = m.rideK || T2.rideSpeed || 0.26, mx = fx * (c.f || 0) + rx * (c.s || 0) * 0.5, mz = fz * (c.f || 0) + rz * (c.s || 0) * 0.5, ml = Math.hypot(mx, mz);
       if (ml > 0) { m.vx += (mx / ml * spd - m.vx) * (m.ground ? 0.4 : 0.1); m.vz += (mz / ml * spd - m.vz) * (m.ground ? 0.4 : 0.1); m.yaw = Math.atan2(mx, mz); }
@@ -533,8 +544,17 @@
   Game.prototype.consumeExtra = function (it) { var r = consumeExtra.apply(this, arguments); if (it && it.curesPoison) delete this.effects.POISON; return r; };
 
   // ================= ゲームの刻み：効果・真珠・豚人の取引・ハチの巣・ボスの体力の棒 =================
-  var BARTER = [['GRAVEL', 8, 16], ['LEATHER', 2, 4], ['NETHER_BRICK', 2, 8], ['OBSIDIAN', 1, 1], ['QUARTZ', 4, 10], ['SOUL_SAND', 2, 8], ['STRING', 3, 9], ['SHADOW_PEARL', 2, 4],
-    ['POTION_FIRE_RESISTANCE', 1, 1], ['SPLASH_POTION_FIRE_RESISTANCE', 1, 1], ['IRON_NUGGET', 10, 36], ['GLOWSTONE_DUST', 5, 12], ['MAGMA_CREAM', 2, 6]];
+  // 豚人との物々交換（Minecraft と同じ重み。合計 459）：[品物, 最少, 最多, 重み, エンチャント]
+  var BARTER = [['ENCHANTED_BOOK', 1, 1, 5, { SOUL_SPEED: 0 }], ['IRON_BOOTS', 1, 1, 8, { SOUL_SPEED: 0 }], ['POTION_FIRE_RESISTANCE', 1, 1, 8], ['SPLASH_POTION_FIRE_RESISTANCE', 1, 1, 8],
+    ['POTION_WATER', 1, 1, 10], ['IRON_NUGGET', 10, 36, 10], ['SHADOW_PEARL', 2, 4, 10], ['STRING', 3, 9, 20], ['QUARTZ', 5, 12, 20], ['OBSIDIAN', 1, 1, 40],
+    ['CRYING_OBSIDIAN', 1, 3, 40], ['FIRE_CHARGE', 1, 1, 40], ['LEATHER', 2, 4, 40], ['SOUL_SAND', 2, 8, 40], ['NETHER_BRICK', 2, 8, 40], ['SPECTRAL_ARROW', 6, 12, 40],
+    ['GRAVEL', 8, 16, 40], ['BLACKSTONE', 8, 16, 40]];
+  function barterPick() {   // まだ無い品物（後のファイルで加わるもの）は、選ぶときに外す
+    var L = BARTER.filter(function (b) { return ITEMS[b[0]]; }), tot = L.reduce(function (a, b) { return a + b[3]; }, 0), r = Math.random() * tot;
+    for (var i = 0; i < L.length; i++) { if (r < L[i][3]) return L[i]; r -= L[i][3]; }
+    return L[0];
+  }
+  WG.PIGLIN_BARTER = BARTER; WG.barterPick = barterPick;
   var tickExtra = Game.prototype.tickExtra;
   Game.prototype.tickExtra = function () {
     tickExtra.call(this);
@@ -557,7 +577,11 @@
     this.pearls = keep;
     // 豚人の取引
     this.mobs.list.forEach(function (m) {
-      if (m.barter > 0 && --m.barter === 0) { var b = BARTER[Math.floor(Math.random() * BARTER.length)]; if (ITEMS[b[0]]) g.spawnItem(b[0], b[1] + Math.floor(Math.random() * (b[2] - b[1] + 1)), m.x, m.y + 1, m.z, 0.15, 10); }
+      if (m.barter > 0 && --m.barter === 0) {
+        var b = barterPick(), en = null;
+        if (b[4]) { en = {}; Object.keys(b[4]).forEach(function (k) { en[k] = 1 + Math.floor(Math.random() * 3); }); }   // 魂の速さ I〜III
+        g.spawnItem(b[0], b[1] + Math.floor(Math.random() * (b[2] - b[1] + 1)), m.x, m.y + 1, m.z, 0.15, 10, 0, en);
+      }
     });
     // ハチの巣：近くにハチがいると、だんだんはちみつがたまる（5 段）
     if (this.tickCount % 200 === 0 && wd.hives) wd.hives.forEach(function (hv, k) {
