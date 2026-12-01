@@ -175,15 +175,27 @@
       };
     };
     var arm = this.armor || [], elytra = arm[1] && arm[1].key === 'ELYTRA', helm = armorColor(arm[0]), chest = elytra ? null : armorColor(arm[1]), legs = armorColor(arm[2]), boots = armorColor(arm[3]);
+    // 防具の飾り（鍛冶型）：飾りの色で、模様ごとの線や点を防具の前（-z の側が顔）に重ねる（js/items17.js の飾り）
+    var trimC = function (s) { return WG.TRIM_RGB ? WG.TRIM_RGB(s) : null; }, trimP = function (s) { return s && s.trim ? s.trim.p : null; };
+    var TRIM_CHEST = {
+      RIPPLE: [[[-4, 15, -2.25], [8, 0.6, 0.25]], [[-4, 18.5, -2.25], [8, 0.6, 0.25]], [[-3, 16.2, -2.25], [1, 0.6, 0.25]], [[1, 16.2, -2.25], [1, 0.6, 0.25]], [[-1, 19.7, -2.25], [2, 0.6, 0.25]]],
+      FANG: [[[-3.5, 21.5, -2.25], [1, 1, 0.25]], [[-2.5, 20.3, -2.25], [1, 1, 0.25]], [[-1.5, 19.1, -2.25], [1, 1, 0.25]], [[-0.5, 17.9, -2.25], [1, 1, 0.25]], [[0.5, 19.1, -2.25], [1, 1, 0.25]], [[1.5, 20.3, -2.25], [1, 1, 0.25]], [[2.5, 21.5, -2.25], [1, 1, 0.25]]],
+      STAR: [[[-0.5, 18.5, -2.25], [1, 1, 0.25]], [[-3, 15.5, -2.25], [1, 1, 0.25]], [[2, 15.5, -2.25], [1, 1, 0.25]], [[-3, 21, -2.25], [1, 1, 0.25]], [[2, 21, -2.25], [1, 1, 0.25]], [[-0.3, 17.6, -2.25], [0.6, 2.8, 0.2]], [[-1.4, 18.7, -2.25], [2.8, 0.6, 0.2]]],
+      LEAF: [[[-0.3, 14, -2.25], [0.6, 8, 0.25]], [[-2.2, 16, -2.25], [1.8, 1, 0.25]], [[0.4, 17.5, -2.25], [1.8, 1, 0.25]], [[-2.2, 19, -2.25], [1.8, 1, 0.25]], [[0.4, 20.5, -2.25], [1.8, 1, 0.25]]]
+    };
+    var drawTrim = function (s, list, tf) { var c = trimC(s); if (!c || !list) return; list.forEach(function (q) { box(solid, q[0], q[1], tf, c, lt, 'METAL', 6); }); };
     var legSw = lying ? Math.sin(this._svPhase || 0) * 0.4 : swing, armSw = lying ? (this.gliding ? 0 : Math.sin((this._svPhase || 0) * 0.7) * 0.9) : -swing * 0.8;
     // 脚
     [[-4, legSw], [0, -legSw]].forEach(function (q) {
       var tf = part([q[0] + 2, 12, 0], q[1]);
       box(solid, [q[0], 0, -2], [4, 12, 4], tf, legs || PANTS, lt, legs ? 'METAL' : 'CLOTH', q[0] + 9);
       box(solid, [q[0] - 0.1, -0.05, -2.1], [4.2, 3, 4.2], tf, boots || SHOE, lt, boots ? 'METAL' : 'LEATHER', 3);
+      if (legs) drawTrim(arm[2], [[[q[0] < 0 ? -4.25 : 3.95, 3.5, -0.4], [0.3, 7, 0.8]], [[q[0], 10.5, 2], [4, 0.6, 0.25]]], tf);
+      if (boots) drawTrim(arm[3], [[[q[0] - 0.1, 0.4, -2.35], [4.2, 0.7, 0.25]]], tf);
     });
     // 胴
     box(solid, [-4, 12, -2], [8, 12, 4], torso, chest || SHIRT, lt, chest ? 'METAL' : 'CLOTH', 5);
+    if (chest) drawTrim(arm[1], (TRIM_CHEST[trimP(arm[1])] || []).concat([[[-4, 23.3, -2.25], [8, 0.5, 0.25]], [[-4, 23.3, 2], [8, 0.5, 0.25]]]), torso);
     // 腕（右は持ち物を持つ。盾を構えると左腕を前へ）
     var blockingL = this.blocking >= 5 && this.blockingOff, blockingR = this.blocking >= 5 && !this.blockingOff, using = w.using && !blockingL && !blockingR;
     var rArm = blockingR ? -1.1 : using ? -1.3 : armSw + idle, lArm = blockingL ? -1.1 : -armSw - idle;
@@ -209,6 +221,7 @@
     box(solid, [1, 27, -4.2], [2, 1, 0.3], hTf, EYE_W, lt); box(solid, [1, 27, -4.25], [1, 1, 0.3], hTf, EYE_B, lt);
     box(solid, [-1.5, 25, -4.2], [3, 0.6, 0.3], hTf, [150, 96, 80], lt);
     if (helm) box(solid, [-4.6, 27.5, -4.6], [9.2, 5, 9.2], hTf, helm, lt, 'METAL', 4);
+    if (helm) drawTrim(arm[0], [[[-4.7, 28, -4.85], [9.4, 0.7, 0.25]], [[-4.85, 28, -4.7], [0.25, 0.7, 9.4]], [[4.6, 28, -4.7], [0.25, 0.7, 9.4]]].concat(trimP(arm[0]) === 'STAR' || trimP(arm[0]) === 'FANG' ? [[[-0.5, 29.2, -4.85], [1, 1.6, 0.25]]] : []), hTf);
     // 持ち物：右手・左手
     var self = this, drawHeld = function (s, tf, left) {
       if (!s) return;
