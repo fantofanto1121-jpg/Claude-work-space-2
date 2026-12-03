@@ -585,7 +585,7 @@ function playGame(w) { var g = new WG.Game(nullView, w, nullUI); g.walker.remesh
   check(fedA && fedB && !again && !wrong && calf && a.breedCd > 0 && calf && !calf.baby,
     '繁殖：小麦をやった牛 2 頭から子牛が生まれ（高さ ' + calfH + '）、育つと大人になる。休み中の牛と、えさでない物（豚に小麦）は受け付けない');
   // 村人の取引
-  var v = g.mobs.spawn('VILLAGER', 8.5, 11, 8.5); WG.setupVillager(v, 'FARMER');
+  var v = g.mobs.spawn('VILLAGER', 8.5, 11, 8.5); WG.setupVillager(v, 'FARMER'); v.vlevel = 5;   // 達人（品物が全部並ぶ）
   g.inv.clear(); g.inv.add('WHEAT', 40);
   g.tradeMob = v;
   var ok1 = g.trade(0), ok2 = g.trade(0), ok3 = g.trade(0);
@@ -2361,6 +2361,38 @@ console.log('\n仕上げ 2');
   gs.inv.slots[0] = null; gs.use(); var took = gs.inv.slots[0] && gs.inv.slots[0].key === 'BREAD';
   sw.setBlock(4, 11, 4, B.AIR); WG.dropShelf(sw, 4, 11, 4); var dropped = gs.entities.filter(function (e) { return e.key === 'APPLE' || e.key === 'DIAMOND'; }).length;
   check(full && took && dropped === 2, '棚：品物を 3 つ飾り、素手で右クリックすると取り出す。壊すと中身が落ちる');
+})();
+
+// ---- 第 29 段階：村人の暮らし（js/villagers29.js） ----
+(function () {
+  var i, w = flatWorld(function (x, y, z) { return y <= 10 ? B.STONE : 0; }), g = playGame(w); g.setMode('survival'); g.walker.pos = [0.5, 11, 0.5];
+  // 取引の段階：見習いは品物 2 つ。取引すると経験がたまり、新米になると 4 つに
+  var v = g.mobs.spawn('VILLAGER', 3.5, 11, 3.5); WG.setupVillager(v, 'FARMER');
+  g.tradeMob = v; var n1 = WG.visibleTrades(v).length;
+  g.inv.clear(); g.inv.slots[0] = { key: 'WHEAT', n: 64 }; g.inv.slots[1] = { key: 'WHEAT', n: 64 };
+  for (i = 0; i < 5; i++) g.trade(0);
+  var n2 = WG.visibleTrades(v).length;
+  check(n1 === 2 && v.vlevel === 2 && n2 === 4 && WG.VILLAGER_LEVELS[v.vlevel - 1] === '新米', '村人の取引の段階：見習いは品物 2 つ、取引して経験がたまると「新米」になり品物が 4 つに（' + n1 + ' → ' + n2 + '）');
+  // 無職の子どもは、大人になって近くの空いた仕事場で職業に就く。使われている仕事場は取らない
+  var kid = g.mobs.spawn('VILLAGER', 8.5, 11, 8.5); kid.baby = 100; WG.setupVillager(kid);
+  var kid2 = g.mobs.spawn('VILLAGER', 9.5, 11, 8.5); kid2.baby = 100; WG.setupVillager(kid2);
+  w.setBlock(10, 11, 10, B.LECTERN);
+  for (i = 0; i < 300; i++) g.tick();
+  var profs = [kid.prof, kid2.prof].sort().join(',');
+  check(profs === 'LIBRARIAN,NONE', '無職の子どもは大人になると、近くの空いている書見台で司書になる（ひとつの仕事場にひとり：' + profs + '）');
+  // 治した村人は値引きする
+  var cv = g.mobs.spawn('VILLAGER', 5.5, 11, 5.5); WG.setupVillager(cv, 'FARMER'); var p0 = WG.villagerPrice(cv, 0); cv.cured = true; var p1 = WG.villagerPrice(cv, 0);
+  check(p1 < p0 && cv.trades[0].a[1] === p0, 'ゾンビから治した村人は値引きする（小麦 ' + p0 + ' → ' + p1 + '）');
+  // 夜はベッドへ、昼は鐘のまわりへ
+  var bw = flatWorld(function (x, y, z) { return y <= 10 ? B.STONE : 0; }), gb = playGame(bw); gb.walker.pos = [40.5, 11, 40.5];
+  var bedHead = WG.BLOCKS.filter(function (b) { return /^BED_.*HEAD/.test(b.key); })[0].id;
+  bw.setBlock(12, 11, 2, bedHead); bw.setBlock(2, 11, 14, B.BELL);
+  var vb = gb.mobs.spawn('VILLAGER', 2.5, 11, 2.5); WG.setupVillager(vb, 'FARMER');
+  gb.setTime(16000); for (i = 0; i < 400; i++) gb.tick();
+  var atBed = Math.hypot(vb.x - 12.5, vb.z - 2.5) < 2;
+  gb.setTime(4000); for (i = 0; i < 600; i++) gb.tick();
+  var atBell = Math.hypot(vb.x - 2.5, vb.z - 14.5) < 7;
+  check(atBed && atBell, '村人は夜になるとベッドへ行って休み、昼は鐘のまわりに集まる');
 })();
 
 // ---- エンドシティの枝分かれ（js/endcity.js） ----
