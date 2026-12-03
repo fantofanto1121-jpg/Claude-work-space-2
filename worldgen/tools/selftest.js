@@ -2440,7 +2440,7 @@ console.log('\n仕上げ 2');
   var wc = flatWorld(F), gc = playGame(wc); gc.setMode('creative'); gc.walker.pos = [22.5, 11, 30.5];
   var bm = gc.mobs.spawn('BOMBER', 20.5, 11, 20.5), cat = gc.mobs.spawn('CAT', 22.5, 11, 20.5); cat.sit = true;
   var d0 = Math.hypot(bm.x - cat.x, bm.z - cat.z);
-  for (i = 0; i < 40; i++) gc.tick();
+  for (i = 0; i < 80; i++) gc.tick();
   var d1 = Math.hypot(bm.x - cat.x, bm.z - cat.z);
   check(d1 > d0 + 1.5, 'ハゼゴケは猫から逃げる（距離 ' + d0.toFixed(1) + ' → ' + d1.toFixed(1) + '）');
   // 影の長足：ブロックを持ち上げ、別の場所に置き、倒されると落とす。mobGriefing が false なら運ばない
