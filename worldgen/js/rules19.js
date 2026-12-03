@@ -29,7 +29,7 @@
   var RULES = { keepInventory: false, doDaylightCycle: true, doWeatherCycle: true, doMobSpawning: true, naturalRegeneration: true, doImmediateRespawn: false, fallDamage: true, fireDamage: true, drowningDamage: true };
   var RULE_NAMES = { keepInventory: '倒れても持ち物を落とさない', doDaylightCycle: '時間が進む', doWeatherCycle: '天気が変わる', doMobSpawning: '生き物が自然に出る', naturalRegeneration: '満腹で体力が回復する',
     doImmediateRespawn: 'すぐに生き返る', fallDamage: '落下のダメージ', fireDamage: '火のダメージ', drowningDamage: 'おぼれるダメージ' };
-  WG.GAME_RULES = RULES;
+  WG.GAME_RULES = RULES; WG.GAME_RULE_NAMES = RULE_NAMES;
   function rule(g, k) { var r = g.player && g.player.rules; return r && r[k] != null ? r[k] : RULES[k]; }
   WG.gameRule = rule;
 

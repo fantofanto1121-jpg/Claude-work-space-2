@@ -2408,6 +2408,72 @@ console.log('\n仕上げ 2');
     '村の種類：平原・タイガ・雪原（白い壁 ' + walls + '）・砂漠・サバンナの村がある。村人の服は土地ごと（雪国は毛の帽子とマフラー）');
 })();
 
+// ---- 第 31 段階：敵のふるまい（js/enemies31.js） ----
+(function () {
+  var i, F = function (x, y, z) { return y <= 10 ? B.STONE : 0; };
+  // ゾンビ（ハード）は、壁の向こうのプレイヤーへ向かって木のドアを叩き壊す。ふつうの難しさでは壊さない
+  function doorTest(d) {
+    var w = flatWorld(F), g = playGame(w); g.setMode('survival'); g.setDifficulty(d); g.setTime(18000); g.walker.pos = [5.5, 11, 9.5];
+    for (var x = -6; x <= 16; x++) for (var y = 11; y <= 13; y++) w.setBlock(x, y, 6, B.STONE);
+    w.setBlock(5, 11, 6, B.OAK_DOOR_NCL); w.setBlock(5, 12, 6, B.OAK_DOOR_NCU);
+    var z = g.mobs.spawn('ZOMBIE', 5.5, 11, 3.5);
+    for (var k = 0; k < 600; k++) { g.tick(); g.walker.pos = [5.5, 11, 9.5]; g.health = 20; }
+    return [w.block(5, 11, 6), w.block(5, 12, 6), z];
+  }
+  var hard = doorTest('hard'), norm = doorTest('normal');
+  check(hard[0] === B.AIR && hard[1] === B.AIR && norm[0] === B.OAK_DOOR_NCL && WG.isWoodDoor(B.OAK_DOOR_NCL) && !WG.isWoodDoor(B.IRON_DOOR_NCL),
+    'ゾンビはハードのとき木のドアを叩き壊す（ふつうでは壊さない。鉄のドアは壊せない）');
+  // ゾンビはカメの卵を踏みにいく
+  var we = flatWorld(F), ge = playGame(we); ge.setMode('creative'); ge.setTime(18000); ge.walker.pos = [12.5, 11, 12.5];
+  we.eggs = new Map(); we.setBlock(9, 11, 2, B.TURTLE_EGG_3_0); we.eggs.set('9,11,2', { kind: 'turtle' });
+  var ze = ge.mobs.spawn('ZOMBIE', 2.5, 11, 2.5);
+  for (i = 0; i < 1200 && we.block(9, 11, 2) === B.TURTLE_EGG_3_0; i++) ge.tick();
+  check(we.block(9, 11, 2) !== B.TURTLE_EGG_3_0, 'ゾンビは近くのカメの卵へ歩いていって踏み割る（' + i + ' 刻）');
+  // 骸骨はオオカミから逃げ、オオカミは骸骨を噛む
+  var ws = flatWorld(F), gs = playGame(ws); gs.setMode('creative'); gs.setTime(18000); gs.walker.pos = [12.5, 11, 22.5];
+  var sk = gs.mobs.spawn('SKELETON', 10.5, 11, 10.5), wolf = gs.mobs.spawn('WOLF', 13.5, 11, 10.5);
+  for (i = 0; i < 30; i++) gs.tick();
+  var fled = Math.hypot(sk.x - wolf.x, sk.z - wolf.z) > 3 || sk.x < 10;
+  for (i = 0; i < 600; i++) gs.tick();
+  check(fled && (sk.hp < sk.maxHp || sk.dead), '骸骨はオオカミから逃げ、オオカミは骸骨を追いかけて噛む（骸骨の体力 ' + Math.round(sk.hp) + '）');
+  // ハゼゴケは猫から逃げる
+  var wc = flatWorld(F), gc = playGame(wc); gc.setMode('creative'); gc.walker.pos = [22.5, 11, 30.5];
+  var bm = gc.mobs.spawn('BOMBER', 20.5, 11, 20.5), cat = gc.mobs.spawn('CAT', 22.5, 11, 20.5); cat.sit = true;
+  var d0 = Math.hypot(bm.x - cat.x, bm.z - cat.z);
+  for (i = 0; i < 40; i++) gc.tick();
+  var d1 = Math.hypot(bm.x - cat.x, bm.z - cat.z);
+  check(d1 > d0 + 1.5, 'ハゼゴケは猫から逃げる（距離 ' + d0.toFixed(1) + ' → ' + d1.toFixed(1) + '）');
+  // 影の長足：ブロックを持ち上げ、別の場所に置き、倒されると落とす。mobGriefing が false なら運ばない
+  function shadowWorld(grief) {
+    var w = flatWorld(function (x, y, z) { return y < 10 ? B.STONE : y === 10 ? B.GRASS : 0; }), g = playGame(w); g.setMode('creative'); g.walker.pos = [6.5, 11, 6.5];
+    if (!grief) g.player.rules = { mobGriefing: false };
+    var m = g.mobs.spawn('SHADOW', 2.5, 11, 2.5);
+    for (var k = 0; k < 4000 && m.carryB == null; k++) { g.tick(); g.walker.pos = [m.x + 4, 11, m.z + 4]; }
+    return [w, g, m];
+  }
+  var s1 = shadowWorld(true), s0 = shadowWorld(false), sm = s1[2], sg = s1[1];
+  var lifted = sm.carryB === B.GRASS;
+  var placed = WG.shadowPlace(sg, s1[0], sm) && sm.carryB == null;
+  WG.shadowLift(sg, s1[0], sm); sm.hp = 0; sg.mobs.hurt(sm, 100); for (i = 0; i < 30; i++) sg.tick();
+  var drop = sg.entities.some(function (e) { return e.key === 'GRASS' || e.key === 'DIRT'; });
+  check(lifted && placed && drop && s0[2].carryB == null, '影の長足は草ブロックを持ち上げ、別の場所に置き、倒されると持っていたブロックを落とす（mobGriefing が false なら運ばない）');
+  // スライム：スライムチャンク（10 個に 1 個）の地下と夜の沼にだけ出る
+  var cnt = 0; for (var cx = 0; cx < 40; cx++) for (var cz = 0; cz < 40; cz++) if (WG.isSlimeChunk(12345, cx, cz)) cnt++;
+  var wl = flatWorld(F), gl = playGame(wl); gl.setMode('survival'); gl.walker.pos = [8.5, 11, 8.5]; gl.setTime(6000);
+  for (i = 0; i < 2000; i++) { gl.tickCount = 11 + 20 * i; gl.mobs.spawnSlimes(); }
+  var sl = gl.mobs.list.filter(function (m) { return m.type === 'SLIME'; });
+  var allIn = sl.length > 0 && sl.every(function (m) { return WG.isSlimeChunk(wl.seed, Math.floor(m.x) >> 4, Math.floor(m.z) >> 4); });
+  var wsw = flatWorld(function (x, y, z) { return y <= 60 ? B.GRASS : 0; }), gw = playGame(wsw); gw.setMode('survival'); gw.walker.pos = [8.5, 61, 8.5];
+  var swi = WG.BIOMES.findIndex(function (b) { return b.key === 'swamp'; }), pli = WG.BIOMES.findIndex(function (b) { return b.key === 'plains'; });
+  wsw.biomeAt = function () { return pli; }; gw.setTime(18000);
+  for (i = 0; i < 300; i++) { gw.tickCount = 11 + 20 * i; gw.mobs.spawnSlimes(); }
+  var plainsN = gw.mobs.list.filter(function (m) { return m.type === 'SLIME'; }).length;
+  wsw.biomeAt = function () { return swi; };
+  for (i = 0; i < 300; i++) { gw.tickCount = 11 + 20 * i; gw.mobs.spawnSlimes(); }
+  var swampN = gw.mobs.list.filter(function (m) { return m.type === 'SLIME'; }).length;
+  check(cnt > 80 && cnt < 240 && allIn && plainsN === 0 && swampN > 0, 'スライムはスライムチャンク（' + cnt + '/1600）の地下と夜の沼にだけ出る（地下 ' + sl.length + '、平原の夜 ' + plainsN + '、沼の夜 ' + swampN + '）');
+})();
+
 // ---- エンドシティの枝分かれ（js/endcity.js） ----
 (function () {
   var shapes = [], ok = true;
