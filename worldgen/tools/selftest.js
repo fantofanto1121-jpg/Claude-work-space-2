@@ -2395,6 +2395,19 @@ console.log('\n仕上げ 2');
   check(atBed && atBell, '村人は夜になるとベッドへ行って休み、昼は鐘のまわりに集まる');
 })();
 
+// ---- 第 30 段階：村の種類（js/villages30.js） ----
+(function () {
+  var w = new WG.World('7', 'overworld'), st = w.gen.structures, kinds = {};
+  for (var rx = -12; rx <= 12; rx++) for (var rz = -12; rz <= 12; rz++) { var v = st.village(rx, rz); if (v) kinds[v.styleKey] = v; }
+  var sv = kinds.snowy, walls = 0;
+  if (sv) for (var cx = (sv.x >> 4) - 2; cx <= (sv.x >> 4) + 2; cx++) for (var cz = (sv.z >> 4) - 2; cz <= (sv.z >> 4) + 2; cz++) { var bl = w.chunk(cx, cz).blocks; for (var i = 0; i < bl.length; i++) if (bl[i] === B.WHITE_TERRACOTTA) walls++; }
+  var g = playGame(flatWorld(function (x, y, z) { return y <= 10 ? B.STONE : 0; }));
+  var bi = WG.BIOMES.findIndex(function (b) { return b.key === 'snowy_plains'; }); g.world.biomeAt = function () { return bi; };
+  var v1 = g.mobs.spawn('VILLAGER', 2.5, 11, 2.5);
+  check(['plains', 'taiga', 'snowy', 'desert', 'savanna'].every(function (k) { return kinds[k]; }) && walls > 40 && v1.vtype === 'snow' && WG.villagerType('desert') === 'desert' && WG.villagerType('plains') === 'plains',
+    '村の種類：平原・タイガ・雪原（白い壁 ' + walls + '）・砂漠・サバンナの村がある。村人の服は土地ごと（雪国は毛の帽子とマフラー）');
+})();
+
 // ---- エンドシティの枝分かれ（js/endcity.js） ----
 (function () {
   var shapes = [], ok = true;
@@ -2429,7 +2442,7 @@ console.log('\n仕上げ 2');
   check(start.length === want && gm.mobs.list.length === start.length && moved === 0 && hp1 < hp0,
     'テンプレート「すべてのモブ」：' + start.length + ' 種類（魚は出すたびに種類が変わる）を並べ、10 秒たっても動かず・消えず（動いた ' + moved + '）、叩くと体力は減る');
   var wt = new WG.World('7', 'overworld');
-  check(!wt.template && WG.WORLD_TEMPLATES.length >= 25, 'テンプレートは ' + WG.WORLD_TEMPLATES.length + ' 個（自然・建造物・検証用）。ふつうのシードはふつうの生成のまま');
+  check(!wt.template && WG.WORLD_TEMPLATES.length >= 29, 'テンプレートは ' + WG.WORLD_TEMPLATES.length + ' 個（自然・建造物・検証用）。ふつうのシードはふつうの生成のまま');
 })();
 
 console.log('\n' + (failed ? failed + ' 件の確認に失敗しました' : 'すべての確認に通りました'));

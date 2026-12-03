@@ -67,9 +67,11 @@
     plains: { wall: B.OAK_PLANKS, post: B.OAK_LOG, roof: B.SPRUCE_PLANKS, stairs: 'SPRUCE', base: B.COBBLESTONE, floor: B.OAK_PLANKS, path: B.GRAVEL, door: 'OAK', fence: B.OAK_FENCE },
     taiga: { wall: B.SPRUCE_PLANKS, post: B.SPRUCE_LOG, roof: B.COBBLESTONE, stairs: 'COBBLESTONE', base: B.COBBLESTONE, floor: B.SPRUCE_PLANKS, path: B.GRAVEL, door: 'SPRUCE', fence: B.SPRUCE_FENCE },
     savanna: { wall: B.ACACIA_PLANKS, post: B.ACACIA_LOG, roof: B.BRICKS, stairs: 'BRICK', base: B.COBBLESTONE, floor: B.ACACIA_PLANKS, path: B.GRAVEL, door: 'ACACIA', fence: B.ACACIA_FENCE },
-    desert: { wall: B.SANDSTONE, post: B.SANDSTONE, roof: null, stairs: 'SANDSTONE', base: B.SANDSTONE, floor: B.SANDSTONE, path: B.SANDSTONE, door: 'OAK', fence: null }
+    desert: { wall: B.SANDSTONE, post: B.SANDSTONE, roof: null, stairs: 'SANDSTONE', base: B.SANDSTONE, floor: B.SANDSTONE, path: B.SANDSTONE, door: 'OAK', fence: null },
+    // 雪原の村（第 30 段階）：雪のように白い壁、皮をはいだトウヒの柱、トウヒの屋根、氷の土台
+    snowy: { wall: B.WHITE_TERRACOTTA, post: B.STRIPPED_SPRUCE_LOG, roof: B.SPRUCE_PLANKS, stairs: 'SPRUCE', base: B.PACKED_ICE, floor: B.SPRUCE_PLANKS, path: B.GRAVEL, door: 'SPRUCE', fence: B.SPRUCE_FENCE }
   };
-  var STYLE_OF = { plains: 'plains', forest: 'plains', taiga: 'taiga', snowy_plains: 'taiga', savanna: 'savanna', desert: 'desert' };
+  var STYLE_OF = { plains: 'plains', forest: 'plains', sunflower_plains: 'plains', meadow: 'plains', taiga: 'taiga', old_growth_taiga: 'taiga', snowy_plains: 'snowy', ice_spikes: 'snowy', savanna: 'savanna', desert: 'desert' };
 
   // 家の種類：[幅, 奥行き, 種類]
   var HOUSES = [[5, 5, 'small'], [7, 5, 'house'], [7, 7, 'big'], [7, 6, 'smithy']];

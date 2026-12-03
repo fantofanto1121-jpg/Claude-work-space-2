@@ -86,6 +86,10 @@
       if (!(rr < (TREE_P[tb] || 0)) || th < SEA || th > 300) continue;
       trees.push({ b: tb, x: tx, y: th + 1, z: tz, k: hh, r: rnd(seed, gx, 2, gz, 1204) });
     }
+    // 村（家・畑・道・井戸）の上やすぐそばには木を生やさない
+    var vparts = [];
+    if (self.structures && self.structures.near) self.structures.near(x0, z0, false).forEach(function (v) { (v.parts || []).forEach(function (p) { if (p.x0 != null) vparts.push(p); }); });
+    if (vparts.length) trees = trees.filter(function (t) { return !vparts.some(function (p) { return t.x >= p.x0 - 3 && t.x <= p.x1 + 3 && t.z >= p.z0 - 3 && t.z <= p.z1 + 3; }); });
     trees.forEach(function (t) {
       var s = t.k >>> 0, rf = function () { s = (s + 0x6D2B79F5) >>> 0; var q = s; q = Math.imul(q ^ q >>> 15, q | 1); q ^= q + Math.imul(q ^ q >>> 7, q | 61); return ((q ^ q >>> 14) >>> 0) / 4294967296; };
       var kind = null;
