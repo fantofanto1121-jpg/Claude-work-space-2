@@ -2515,6 +2515,58 @@ console.log('\n仕上げ 2');
   check(got && pois > 8 && pois < 28 && WG.ITEMS.POISONOUS_POTATO.food === 2 && WG.COMPOST.POISONOUS_POTATO > 0, '青くなったジャガイモ：育ったジャガイモの収穫で出ることがあり、食べると 6 割ほどで毒（' + pois + '/30）');
 })();
 
+// ---- 第 34 段階：コマンドを増やす（js/commands34.js） ----
+(function () {
+  var R = WG.runCommand, w = flatWorld(function (x, y, z) { return y < 10 ? B.STONE : y === 10 ? B.GRASS : 0; }), g = playGame(w); g.setMode('creative'); g.walker.pos = [0.5, 11, 0.5];
+  // /enchant：手に持ったものに付ける（付かないもの・レベルの上限・一緒に付かない組は断る）
+  g.inv.clear(); g.inv.slots[0] = { key: 'DIAMOND_SWORD', n: 1 }; g.inv.sel = 0;
+  var e1 = R(g, '/enchant @s sharpness 5'), e2 = R(g, '/enchant smite 2'), e3 = R(g, '/enchant efficiency 1'), e4 = R(g, '/enchant sharpness 6');
+  check(g.inv.slots[0].ench && g.inv.slots[0].ench.SHARPNESS === 5 && !g.inv.slots[0].ench.SMITE && !g.inv.slots[0].ench.EFFICIENCY && /付けました/.test(e1) && /一緒/.test(e2) && /付けられません/.test(e3) && /1〜5/.test(e4),
+    '/enchant：持っている剣にダメージ増加 V を付ける（アンデッド特効は一緒に付かない、効率強化は剣に付かない、レベルは 5 まで）');
+  // /spawnpoint と /setworldspawn
+  R(g, '/spawnpoint 20 11 20'); var sp1 = g.walker.spawnPoint.slice(); R(g, '/setworldspawn ~ ~ ~');
+  check(sp1[0] === 20.5 && sp1[2] === 20.5 && w.spawn && w.spawn[0] === 0.5, '/spawnpoint と /setworldspawn：生き返る場所と世界の始まりの場所を決める');
+  // /fill の置き方と /clone
+  R(g, '/fill 0 11 0 4 15 4 stone hollow');
+  var hollow = w.block(0, 11, 0) === B.STONE && w.block(2, 13, 2) === B.AIR && w.block(4, 15, 4) === B.STONE;
+  R(g, '/fill 0 11 0 4 15 4 glass replace stone'); var rep = w.block(0, 11, 0) === B.GLASS && w.block(2, 13, 2) === B.AIR;
+  w.setBlock(2, 13, 2, B.GOLD_BLOCK); R(g, '/fill 0 11 0 4 15 4 dirt keep'); var keep = w.block(2, 13, 2) === B.GOLD_BLOCK && w.block(1, 12, 1) === B.DIRT && w.block(0, 11, 0) === B.GLASS;
+  R(g, '/fill 10 11 10 14 15 14 oak_planks outline'); var outl = w.block(10, 13, 12) === B.OAK_PLANKS && w.block(12, 13, 12) === B.AIR;
+  var cl = R(g, '/clone 0 11 0 4 15 4 30 11 30');
+  var cloned = w.block(30, 11, 30) === B.GLASS && w.block(32, 13, 32) === B.GOLD_BLOCK;
+  R(g, '/clone 0 11 0 4 15 4 40 11 40 masked'); w.setBlock(41, 12, 41, B.DIAMOND_BLOCK); R(g, '/clone 0 11 0 4 15 4 40 11 40 masked');
+  check(hollow && rep && keep && outl && cloned && /写しました/.test(cl), '/fill の hollow・replace（前のブロックの指定）・keep・outline と、/clone（ブロックを写す）');
+  // /setblock keep・destroy
+  g.setMode('survival'); w.setBlock(50, 11, 50, B.OAK_LOG);
+  var k1 = R(g, '/setblock 50 11 50 stone keep'), d1 = R(g, '/setblock 50 11 50 stone destroy');
+  var dropped = g.entities.some(function (e) { return e.key === 'OAK_LOG'; });
+  check(/もう/.test(k1) && w.block(50, 11, 50) === B.STONE && dropped && /置きました/.test(d1), '/setblock keep（あれば置かない）・destroy（前のブロックを落として置く）');
+  // /damage・/kill @e[type=item]・/tp @e[type=...]・/tp の向き
+  var z = g.mobs.spawn('ZOMBIE', 60.5, 11, 60.5), hp0 = z.hp; R(g, '/damage @e[type=zombie] 5');
+  g.health = 20; R(g, '/damage @s 3');
+  var killed = R(g, '/kill @e[type=item]'), noItems = !g.entities.some(function (e) { return e.key; });
+  R(g, '/tp @e[type=zombie]'); var atZ = Math.hypot(g.walker.pos[0] - z.x, g.walker.pos[2] - z.z) < 0.01;
+  R(g, '/tp 5 11 5 0 30'); var facingSouth = Math.abs(-Math.cos(g.walker.yaw) - 1) < 1e-6 && g.walker.pitch < -0.5;
+  check(z.hp === hp0 - 5 && g.health === 17 && noItems && /個消しました/.test(killed) && atZ && facingSouth, '/damage（生き物にも自分にも）、/kill @e[type=item]、/tp で生き物の所へ、/tp の向きの指定（0 が南）');
+  // /title・/say・/me・/tellraw・/list・/particle・/playsound
+  R(g, '/title @s subtitle 第 1 章'); R(g, '/title @s title はじまり');
+  var tt = WG.lastTitle, say = R(g, '/say こんにちは'), me = R(g, '/me 手をふる'), raw = R(g, '/tellraw @s {"text":"お知らせ"}');
+  var pc = g.particles.length, par = R(g, '/particle heart ~ ~1 ~ 10'), snd = R(g, '/playsound bell');
+  check(tt && tt.title === 'はじまり' && tt.sub === '第 1 章' && say === '[あなた] こんにちは' && me === '* あなた 手をふる' && raw === 'お知らせ' && /1 人/.test(R(g, '/list')) && g.particles.length === pc + 10 && /鳴らしました/.test(snd) && /ハート/.test(par),
+    '/title（大きな文字と小さな文字）・/say・/me・/tellraw・/list・/particle・/playsound');
+  // /place tree
+  g.setMode('creative'); var pt = R(g, '/place tree birch 70 11 70'), logs = 0;
+  for (var yy = 11; yy < 20; yy++) if (w.block(70, yy, 70) === B.BIRCH_LOG) logs++;
+  var bad = R(g, '/place tree oak 70 30 75');
+  check(/生やしました/.test(pt) && logs >= 4 && /土か草/.test(bad), '/place tree：シラカバの木を生やす（幹 ' + logs + '）。土の上でなければ断る');
+  // /locate biome・/xp query・/time query・入力の候補
+  var ow = new WG.World('7', 'overworld'), go = playGame(ow), bi = WG.BIOMES.findIndex(function (b) { return b.key === 'desert'; });
+  var at = WG.locateBiome(ow, bi, 0, 0), lb = R(go, '/locate biome desert');
+  go.xp.level = 7; var xq = R(go, '/xp query levels'), tq = R(go, '/time query daytime');
+  check(at && ow.biomeAt(at[0], at[1]) === bi && /砂漠/.test(lb) && xq === 'レベル：7' && /時刻/.test(tq) && WG.commandSuggest('/pla').join() === 'playsound,place' && WG.COMMAND_HELP.some(function (h) { return /\/clone/.test(h); }),
+    '/locate biome（' + lb + '）・/xp query・/time query、入力中のコマンドの候補');
+})();
+
 // ---- エンドシティの枝分かれ（js/endcity.js） ----
 (function () {
   var shapes = [], ok = true;

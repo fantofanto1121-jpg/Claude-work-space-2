@@ -105,6 +105,7 @@
     if (e.key === 'SHARPNESS' || e.key === 'SMITE') return cat === 'weapon' || (cat === 'digger' && /_AXE$/.test(arguments[2] || ''));
     return e.on === cat;
   }
+  WG.enchApplies = function (ek, itemKey) { return !!ENCHANTS[ek] && applies(ENCHANTS[ek], category(itemKey), itemKey); };
   WG.enchantable = function (key) { var c = category(key); return !!c && c !== 'other' || key === 'SHEARS' || key === 'SHIELD' || key === 'FLINT_AND_STEEL'; };
   // 素材ごとのエンチャントのしやすさ（Minecraft の値）
   function enchantability(key) {

@@ -118,6 +118,7 @@ js/villagers29.js   村人の暮らし（第 29 段階：取引の段階・仕�
 js/villages30.js    村の種類（第 30 段階：村人の服。雪原の村の作りは js/features.js）
 js/enemies31.js     敵のふるまい（第 31 段階：ドア壊し・卵踏み・逃げる相手・ブロック運び・スライムチャンク）
 js/deep32.js        地下の資源（第 32 段階：大きな鉱脈・アメジストの芽・調律されたスカルクセンサー・青くなったジャガイモ）
+js/commands34.js    コマンドを増やす（第 34 段階：/enchant /clone /title /particle /place など、入力欄の候補と履歴）
 js/templates.js     ワールドのテンプレート（自然・建造物の場所、全ブロック・全モブの検証用ワールド）
 js/recipebook.js    レシピ本
 tools/load.js       Node.js で js/ を読み込む
@@ -948,7 +949,7 @@ tools/render_png.js 地形図の PNG 書き出し
 
 - 歩いているときに T か / キーで入力欄が開き、Enter で実行します（Esc で閉じる）。結果は入力欄の上に出ます。
 - 座標は数か、~（今の場所）・~5（今の場所から 5）で書けます。ブロック・アイテム・生き物の名前は、キー（`diamond_sword`、`minecraft:stone` も可）か日本語の名前（ダイヤモンドの剣）で書けます。
-- 使えるもの：`/help`、`/gamemode <survival|creative|adventure|spectator>`、`/time set <day|noon|night|midnight|数>`・`/time add <数>`・`/time query`、`/tp <x> <y> <z>`、`/give <アイテム> [個数]`、`/summon <生き物> [x y z]`、`/kill`（自分）・`/kill @e`・`/kill @e[type=zombie]`、`/effect give <効果> [秒] [強さ]`・`/effect clear`、`/xp add <数> [levels]`、`/clear`、`/setblock <x> <y> <z> <ブロック>`、`/fill <x1> <y1> <z1> <x2> <y2> <z2> <ブロック>`（32768 ブロックまで）、`/locate village`、`/seed`。
+- 使えるもの：`/help`、`/gamemode <survival|creative|adventure|spectator>`、`/time set <day|noon|night|midnight|数>`・`/time add <数>`・`/time query`、`/tp <x> <y> <z>`、`/give <アイテム> [個数]`、`/summon <生き物> [x y z]`、`/kill`（自分）・`/kill @e`・`/kill @e[type=zombie]`、`/effect give <効果> [秒] [強さ]`・`/effect clear`、`/xp add <数> [levels]`、`/clear`、`/setblock <x> <y> <z> <ブロック>`、`/fill <x1> <y1> <z1> <x2> <y2> <z2> <ブロック>`（32768 ブロックまで）、`/locate village`、`/seed`。第 34 段階で増やしたものは「[コマンドを増やす（第 34 段階）](#コマンドを増やす第-34-段階)」にあります。`/help` で一覧が出ます。
 
 ### 進捗
 
@@ -1000,9 +1001,29 @@ tools/render_png.js 地形図の PNG 書き出し
 
 ロードマップ（`ROADMAP.md`）の段階ごとに加えたものです。
 
+- 第 5 部：[コマンドを増やす（34）](#コマンドを増やす第-34-段階)
 - 第 4 部：[仕上げ 3（33）](#仕上げ-3第-33-段階)・[地下の資源（32）](#地下の資源第-32-段階)・[敵のふるまい（31）](#敵のふるまい第-31-段階)・[村の種類（30）](#村の種類第-30-段階)・[村人の暮らし（29）](#村人の暮らし第-29-段階)・[銅の時代（28）](#銅の時代第-28-段階)
 - 第 3 部：[見た目の仕上げ（27）](#見た目の仕上げ第-27-段階)・[空の友だち（26）](#空の友だち第-26-段階)・[新しい草花（25）](#新しい草花第-25-段階)・[生き物の暮らし（24）](#生き物の暮らし第-24-段階)・[卵と子ども（23）](#卵と子ども第-23-段階)・[ネザーの住人（22）](#ネザーの住人第-22-段階)・[鉱石と建材（21）](#鉱石と建材第-21-段階)
 - 第 2 部：上の「遊びの内容」の、ブロック（16）・機能とアイテム（17）・エンチャントと効果（18）・遊び方の仕組み（19）・仕上げ 2（20）
+
+### コマンドを増やす（第 34 段階）
+
+- **新しいコマンド**
+  - `/enchant <エンチャント> [レベル]`：手に持っているものに付けます（付かない道具、レベルの上限、一緒に付かない組は断ります）。
+  - `/spawnpoint [x y z]`：生き返る場所を決めます（ベッドの場所は消えます）。`/setworldspawn [x y z]`：世界の始まりの場所を決めます。
+  - `/clone <x1 y1 z1> <x2 y2 z2> <x y z> [replace|masked]`：ブロックを写します（チェストの中身も。masked は空気を写さない）。32768 ブロックまで。
+  - `/title title <文>`・`/title subtitle <文>`・`/title actionbar <文>`・`/title clear`：画面の真ん中に大きな文字（と小さな文字）、持ち物の欄の上に短い文を出します。
+  - `/say <文>`・`/me <文>`・`/tell @s <文>`・`/tellraw @s {"text":"文"}`・`/list`
+  - `/particle <粒> [x y z] [数]`（炎・煙・ハート・緑のきらめき・ポータル・雪・泡・エンチャント・桜の花びら など 19 種類）、`/playsound <音> [x y z]`（28 種類）
+  - `/damage <@s|@e[type=生き物]> <量>`
+  - `/place tree <oak|spruce|birch|jungle|acacia|cherry|dark_oak|mangrove|pale_oak> [x y z]`：その場に木を生やします（土か草の上）。
+- **これまでのコマンドに足したもの**
+  - `/fill … <ブロック> replace [前のブロック]`・`hollow`（中を空にした箱）・`outline`（外側だけ）・`keep`（空気の所だけ）・`destroy`（前のブロックを落としてから置く）
+  - `/setblock … keep`・`destroy`
+  - `/locate biome <バイオーム>`：いちばん近いバイオームを探します（キーか日本語の名前）。
+  - `/tp @e[type=生き物]`：いちばん近いその生き物の所へ移ります。`/tp <x y z> <向き> <縦の向き>`：向きも決めます（度。向き 0 が南、縦の向きは下が正）。
+  - `/kill @e[type=item]`：落ちているアイテムを消します。`/xp query [levels|points]`、`/time query <daytime|gametime|day>`
+- **入力欄**：`/` に続けて打つと、合うコマンドの候補と使い方が出ます。Tab で補い、候補が複数あるときは ↑↓ で選びます。入力欄が候補でないときの ↑↓ で、前に打ったコマンドを呼び出せます（50 個まで）。
 
 ### 仕上げ 3（第 33 段階）
 
