@@ -2474,6 +2474,47 @@ console.log('\n仕上げ 2');
   check(cnt > 80 && cnt < 240 && allIn && plainsN === 0 && swampN > 0, 'スライムはスライムチャンク（' + cnt + '/1600）の地下と夜の沼にだけ出る（地下 ' + sl.length + '、平原の夜 ' + plainsN + '、沼の夜 ' + swampN + '）');
 })();
 
+// ---- 第 32 段階：地下の資源（js/deep32.js） ----
+(function () {
+  var i, F = function (x, y, z) { return y <= 10 ? B.STONE : 0; };
+  // 大きな鉱脈：銅と花崗岩（y 0〜50）、鉄と凝灰岩（y -60〜-8）。原石ブロック入り。場所だけで決まる
+  var w = new WG.World('7', 'overworld'), seed = w.seed, c = {}, badY = 0;
+  for (var x = -96; x < 96; x += 1) for (var z = -96; z < 96; z += 2) for (var y = -62; y <= 60; y++) {
+    var v = WG.veinAt(seed, x, y, z); if (!v) continue;
+    var k = WG.BLOCKS[v].key; c[k] = (c[k] || 0) + 1;
+    if ((/COPPER|GRANITE/.test(k) && (y < 0 || y > 50)) || (/IRON|TUFF/.test(k) && (y < -60 || y > -8))) badY++;
+  }
+  var same = WG.veinAt(seed, 10, 20, 10) === WG.veinAt(seed, 10, 20, 10);
+  var bl = w.chunk(0, 0).blocks, inChunk = 0; for (i = 0; i < bl.length; i++) if (bl[i] === B.RAW_COPPER_BLOCK || bl[i] === B.RAW_IRON_BLOCK) inChunk++;
+  check(c.COPPER_ORE > 100 && c.GRANITE > 100 && c.RAW_COPPER_BLOCK > 5 && c.DEEPSLATE_IRON_ORE > 100 && c.TUFF > 100 && c.RAW_IRON_BLOCK > 5 && !badY && same,
+    '大きな鉱脈：銅と花崗岩（銅 ' + c.COPPER_ORE + '・原石ブロック ' + c.RAW_COPPER_BLOCK + '）、鉄と凝灰岩（鉄 ' + c.DEEPSLATE_IRON_ORE + '・原石ブロック ' + c.RAW_IRON_BLOCK + '）がそれぞれの高さに出る');
+  // アメジストの芽：小 → 中 → 大 → 結晶と育つ。芽は壊しても何も落とさない（結晶はかけら 4 つ）
+  var wa = flatWorld(F), ga = playGame(wa); wa.setBlock(5, 11, 5, B.BUDDING_AMETHYST);
+  var seen = {}; for (i = 0; i < 400; i++) { WG.growAmethyst(ga, 5, 11, 5); [[6, 11, 5], [4, 11, 5], [5, 12, 5], [5, 11, 6], [5, 11, 4]].forEach(function (p) { var id = wa.block(p[0], p[1], p[2]), s = WG.AMETHYST_STAGES.indexOf(id); if (s >= 0) seen[s] = 1; }); }
+  check(seen[0] && seen[1] && seen[2] && seen[3] && WG.ITEMS.SMALL_AMETHYST_BUD.drop === null && WG.ITEMS.AMETHYST_CLUSTER.drop === 'AMETHYST_SHARD' && WG.LIGHT_EMIT[B.LARGE_AMETHYST_BUD] === 4,
+    'アメジストの芽：芽生えたアメジストのまわりに小さな芽が出て、中・大の芽から結晶へ育つ（芽は何も落とさない）');
+  // 調律されたスカルクセンサー：レシピ、16 ブロック先まで感じる、信号の強さと同じ種類の振動だけ
+  var M = WG.Craft.match, n = null, A = 'AMETHYST_SHARD', rec = M([n, A, n, A, 'SCULK_SENSOR', A, n, n, n], 3);
+  var ws = flatWorld(F), gs = playGame(ws); gs.setMode('survival');
+  ws.setBlock(2, 11, 2, B.CALIBRATED_SCULK_SENSOR); ws.setBlock(2, 11, 30, B.SCULK_SENSOR);
+  gs.vibrate(2.5, 11.5, 16.5);   // 14 ブロック先
+  var calOn = ws.block(2, 11, 2) === B.CALIBRATED_SCULK_SENSOR_ON, plainOff = ws.block(2, 11, 30) === B.SCULK_SENSOR;
+  for (i = 0; i < 60; i++) gs.tick();
+  var back = ws.block(2, 11, 2) === B.CALIBRATED_SCULK_SENSOR;
+  // 強さ 12 の信号を入れると、壊す振動（12）にだけ反応し、歩く振動（1）には反応しない
+  ws.setBlock(3, 11, 2, B.REDSTONE_WIRE_12);
+  gs.vibrate(2.5, 11.5, 8.5); var stepOn = ws.block(2, 11, 2) === B.CALIBRATED_SCULK_SENSOR_ON;
+  gs._vf = 12; gs.vibrate(2.5, 11.5, 8.5); gs._vf = null; var breakOn = ws.block(2, 11, 2) === B.CALIBRATED_SCULK_SENSOR_ON;
+  check(rec && rec.key === 'CALIBRATED_SCULK_SENSOR' && calOn && plainOff && back && !stepOn && breakOn && WG.calibratedInput(gs.rs, 2, 11, 2) === 12,
+    '調律されたスカルクセンサー：16 ブロック先の振動を感じ、入れた信号の強さ（12）と同じ種類の振動（壊す）にだけ反応する');
+  // 青くなったジャガイモ：収穫でときどき出て、食べると毒になることがある
+  var wp = flatWorld(F), gp = playGame(wp); gp.setMode('survival'); WG.poisonPotatoChance = 1;
+  gp.dropFor(B.POTATOES_3, 4, 11, 4); WG.poisonPotatoChance = null;
+  var got = gp.entities.some(function (e) { return e.key === 'POISONOUS_POTATO'; }), pois = 0;
+  for (i = 0; i < 30; i++) { gp.effects = {}; gp.consumeExtra(WG.ITEMS.POISONOUS_POTATO); if (gp.effects.POISON) pois++; }
+  check(got && pois > 8 && pois < 28 && WG.ITEMS.POISONOUS_POTATO.food === 2 && WG.COMPOST.POISONOUS_POTATO > 0, '青くなったジャガイモ：育ったジャガイモの収穫で出ることがあり、食べると 6 割ほどで毒（' + pois + '/30）');
+})();
+
 // ---- エンドシティの枝分かれ（js/endcity.js） ----
 (function () {
   var shapes = [], ok = true;

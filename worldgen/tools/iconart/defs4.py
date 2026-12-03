@@ -460,3 +460,7 @@ D['HARNESS'] = (['................', '................', '..AAAAAAAAAAAA..', '..
 # ---- ロードマップ 第 28 段階：銅の粒・銅のゴーレムの卵 ----
 D['COPPER_NUGGET'] = (NUGGET, {'H': R['copper']}, {'w': '#f4c8a8'}, [(6, 6, 'w')])
 D['SPAWN_EGG_COPPER_GOLEM'] = (EGG, {'A': ramp_from('#c87048'), 'B': ramp_from('#5aa890')}, {}, [], [(x, y, 'B') for x, y in SPOTS])
+
+# ---- ロードマップ 第 32 段階：青くなったジャガイモ ----
+D['POISONOUS_POTATO'] = (['................', '................', '................', '.....AAAAA......', '...AABBBBBAA....', '..ABBCBBBBCBA...', '.ABBBBBBCBBBBA..', '.ABCBBBBBBBCBBA.',
+                          '.ABBBBCBBBBBBBA.', '..ABBBBBBCBBBA..', '...ABBCBBBBBA...', '....AABBBBAA....', '......AAAA......'], {'A': ramp_from('#4a5a1e'), 'B': ramp_from('#b8c060'), 'C': ramp_from('#6a8a2a')})

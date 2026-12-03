@@ -486,6 +486,9 @@
   DEF.push(['COPPER_TORCH', '銅のたいまつ', '#7ae0a0', 'deco'], ['COPPER_LANTERN', '銅のランタン', '#a0583a', 'lantern'], ['COPPER_BARS', '銅の格子', '#b8684a', 'pane'],
     ['COPPER_CHAIN', '銅の鎖', '#a0583a', 'chain'], ['COPPER_CHEST', '銅のチェスト', '#c4714f', 'solid']);
   DIR4.forEach(function (d) { DEF.push(['COPPER_WALL_TORCH_' + d, '銅のたいまつ', '#7ae0a0', 'deco'], ['SHELF_' + d, '棚', '#9a7448', 'solid']); ALIAS['COPPER_WALL_TORCH_' + d] = 'COPPER_TORCH'; if (d !== 'N') ALIAS['SHELF_' + d] = 'SHELF_N'; });
+  // ロードマップ 第 32 段階：地下の資源（アメジストの芽、調律されたスカルクセンサー）
+  DEF.push(['SMALL_AMETHYST_BUD', 'アメジストの小さな芽', '#a888e8', 'plant'], ['MEDIUM_AMETHYST_BUD', 'アメジストの中くらいの芽', '#a888e8', 'plant'], ['LARGE_AMETHYST_BUD', 'アメジストの大きな芽', '#a888e8', 'plant'],
+    ['CALIBRATED_SCULK_SENSOR', '調律されたスカルクセンサー', '#2a4a5a', 'sculk'], ['CALIBRATED_SCULK_SENSOR_ON', '調律されたスカルクセンサー', '#3a7a8a', 'sculk']);
 
   WG.WOOL_COLORS = WOOL_COLORS;
   WG.SHAPE_MATS = SHAPE_MATS; WG.WOODS = WOODS;
@@ -630,6 +633,7 @@
   OPAQUE[B.TINTED_GLASS] = 0; LIGHT_BLOCK[B.TINTED_GLASS] = 15;   // 遮光ガラス：透けて見えるが、光は通さない
   LIGHT_EMIT[B.SCULK_CATALYST] = 6;
   LIGHT_EMIT[B.FIREFLY_BUSH] = 2;
+  LIGHT_EMIT[B.SMALL_AMETHYST_BUD] = 1; LIGHT_EMIT[B.MEDIUM_AMETHYST_BUD] = 2; LIGHT_EMIT[B.LARGE_AMETHYST_BUD] = 4; LIGHT_EMIT[B.CALIBRATED_SCULK_SENSOR] = 1; LIGHT_EMIT[B.CALIBRATED_SCULK_SENSOR_ON] = 6;
   LIGHT_EMIT[B.COPPER_TORCH] = 14; LIGHT_EMIT[B.COPPER_LANTERN] = 15; ['N', 'E', 'S', 'W'].forEach(function (d) { LIGHT_EMIT[B['COPPER_WALL_TORCH_' + d]] = 14; });
   LIGHT_EMIT[B.CAVE_VINES_LIT] = 14; LIGHT_EMIT[B.SPORE_BLOSSOM] = 2; LIGHT_EMIT[B.GLOW_LICHEN] = LIGHT_EMIT[B.GLOW_LICHEN_C] = 7;
   [1, 2, 3, 4].forEach(function (n) { LIGHT_EMIT[B['CANDLE_' + n + '_LIT']] = 3 * n; LIGHT_EMIT[B['SEA_PICKLE_' + n]] = 3 + 3 * n; });
@@ -855,6 +859,12 @@
       if (tx || !tz) tb.push([0, ty, 7.6, 16, ty + 0.5, 8.4]);
       if (tz || !tx) tb.push([7.6, ty, 0, 8.4, ty + 0.5, 16]);
       return tb;
+    }
+    if (k === 'sculk' && /^CALIBRATED_/.test(key)) {   // 調律されたスカルクセンサー：触手 4 本と、縁のアメジストの柱
+      var con = /_ON$/.test(key), cb = [[0, 0, 0, 16, 8, 16]], tid = con ? B.SCULK_SENSOR_ON : B.SCULK_SENSOR;
+      [[3, 3], [11, 3], [3, 11], [11, 11]].forEach(function (q) { cb.push([q[0], 8, q[1], q[0] + 2, 16, q[1] + 2, tid, con ? 1 : 0]); });
+      [[7, 0.5, 2, 15], [0.5, 7, 2, 13], [7, 13.5, 2, 14], [13.5, 7, 2, 12]].forEach(function (q) { cb.push([q[0], 8, q[1], q[0] + q[2], q[3], q[1] + q[2], B.AMETHYST_BLOCK, 1]); });
+      return cb;
     }
     if (k === 'sculk') {
       var son = /_ON$/.test(key), sb = [[0, 0, 0, 16, 8, 16]];

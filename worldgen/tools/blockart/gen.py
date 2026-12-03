@@ -2566,6 +2566,8 @@ def main():
     stage26.make(globals(), put, T, col, s)
     import stage28
     stage28.make(globals(), put, T, col, s)
+    import stage32
+    stage32.make(globals(), put, T, col, s)
     T['SHORT_GRASS']['top'] = T['SHORT_GRASS']['bottom'] = T['GRASS']['top']   # 真上からは草の生えた地面と同じに見せる
     # ---- 書き出し ----
     def b64(img, a=False):
