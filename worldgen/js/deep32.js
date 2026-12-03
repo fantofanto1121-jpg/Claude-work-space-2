@@ -116,10 +116,22 @@
     return n;
   }
   // その場所が鉱脈なら、置くブロック（でなければ 0）。生成の順番に関係なく、場所だけで決まる
-  function veinAt(seed, x, y, z) {
+  // 鉱脈の種類を決める値は、横 4・縦 8 ブロックごとの格子点で計算して間をなめらかにつなぐ（速さのため。場所だけで決まる）
+  function lat(seed, X, Y, Z) { return noises(seed)[0].noise(X * 0.012, Y * 0.012, Z * 0.012); }
+  function lerp3(g, fx, fy, fz) {   // g = [000, 100, 010, 110, 001, 101, 011, 111]（x, y, z の順）
+    var c00 = g[0] + (g[1] - g[0]) * fx, c10 = g[2] + (g[3] - g[2]) * fx, c01 = g[4] + (g[5] - g[4]) * fx, c11 = g[6] + (g[7] - g[6]) * fx;
+    var a = c00 + (c10 - c00) * fy, b = c01 + (c11 - c01) * fy;
+    return a + (b - a) * fz;
+  }
+  function toggle(seed, x, y, z) {
+    var X0 = Math.floor(x / 4) * 4, Y0 = Math.floor(y / 8) * 8, Z0 = Math.floor(z / 4) * 4, g = [];
+    for (var k = 0; k < 8; k++) g.push(lat(seed, X0 + (k & 1) * 4, Y0 + ((k >> 1) & 1) * 8, Z0 + ((k >> 2) & 1) * 4));
+    return lerp3(g, (x - X0) / 4, (y - Y0) / 8, (z - Z0) / 4);
+  }
+  function veinAt(seed, x, y, z, tv) {
     var v = y >= 0 ? VEINS[0] : VEINS[1];
     if (y < v.lo || y > v.hi) return 0;
-    var n = noises(seed), t = n[0].noise(x * 0.012, y * 0.012, z * 0.012) * v.sign;
+    var n = noises(seed), t = (tv != null ? tv : toggle(seed, x, y, z)) * v.sign;
     var edge = Math.min(y - v.lo, v.hi - y), need = 0.28 + (edge < 8 ? (8 - edge) * 0.03 : 0);
     if (t < need) return 0;
     var a = n[1].noise(x * 0.07, y * 0.07, z * 0.07); if (a > 0.09 || a < -0.09) return 0;
@@ -133,12 +145,21 @@
   var gen = Overworld.prototype.generate;
   Overworld.prototype.generate = function (cx, cz, surfaceOnly) {
     var r = gen.apply(this, arguments), bl = r.blocks, hm = r.hmap, seed = this.seed, x0 = cx << 4, z0 = cz << 4;
+    // このチャンクの格子点（横 5×5、縦 -64〜56 の 16 段）
+    var G = new Float64Array(5 * 5 * 16), gi, gx, gy, gz;
+    for (gy = 0; gy < 16; gy++) for (gz = 0; gz < 5; gz++) for (gx = 0; gx < 5; gx++) G[(gy * 5 + gz) * 5 + gx] = lat(seed, x0 + gx * 4, -64 + gy * 8, z0 + gz * 4);
+    var cell = [0, 0, 0, 0, 0, 0, 0, 0];
     for (var c = 0; c < 256; c++) {
-      var x = x0 + (c & 15), z = z0 + (c >> 4), top = Math.min(50, hm[c]), y0 = surfaceOnly ? Math.max(-60, hm[c] - 2) : -60;
+      var lx = c & 15, lz = c >> 4, x = x0 + lx, z = z0 + lz, top = Math.min(50, hm[c]), y0 = surfaceOnly ? Math.max(-60, hm[c] - 2) : -60;
+      var ix = lx >> 2, iz = lz >> 2, fx = (lx & 3) / 4, fz = (lz & 3) / 4;
       for (var y = y0; y <= top; y++) {
         var i = ((y - MINY) << 8) | c;
         if (!HOST[bl[i]]) continue;
-        var nb = veinAt(seed, x, y, z); if (nb) bl[i] = nb;
+        var iy = (y + 64) >> 3;
+        for (var k = 0; k < 8; k++) cell[k] = G[((iy + ((k >> 1) & 1)) * 5 + iz + ((k >> 2) & 1)) * 5 + ix + (k & 1)];
+        var tv = lerp3(cell, fx, ((y + 64) & 7) / 8, fz);
+        if ((y >= 0 ? tv : -tv) < 0.28) continue;   // 鉱脈の外（いちばん多い場合を先に除く）
+        var nb = veinAt(seed, x, y, z, tv); if (nb) bl[i] = nb;
       }
     }
     // 晶洞の結晶を、いろいろな大きさの芽にする
