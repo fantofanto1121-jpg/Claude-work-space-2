@@ -482,6 +482,10 @@
   // ロードマップ 第 26 段階：乾いた泣き霊（水を吸って 0〜3 段階）・矢細工台
   for (var dg = 0; dg <= 3; dg++) DEF.push(['DRIED_GHAST_' + dg, '乾いた泣き霊', '#8a8078', 'solid']);
   DEF.push(['FLETCHING_TABLE', '矢細工台', '#b8a070', 'solid']);
+  // ロードマップ 第 28 段階：銅の時代（銅のたいまつ・ランタン・格子・鎖・チェスト、棚）
+  DEF.push(['COPPER_TORCH', '銅のたいまつ', '#7ae0a0', 'deco'], ['COPPER_LANTERN', '銅のランタン', '#a0583a', 'lantern'], ['COPPER_BARS', '銅の格子', '#b8684a', 'pane'],
+    ['COPPER_CHAIN', '銅の鎖', '#a0583a', 'chain'], ['COPPER_CHEST', '銅のチェスト', '#c4714f', 'solid']);
+  DIR4.forEach(function (d) { DEF.push(['COPPER_WALL_TORCH_' + d, '銅のたいまつ', '#7ae0a0', 'deco'], ['SHELF_' + d, '棚', '#9a7448', 'solid']); ALIAS['COPPER_WALL_TORCH_' + d] = 'COPPER_TORCH'; if (d !== 'N') ALIAS['SHELF_' + d] = 'SHELF_N'; });
 
   WG.WOOL_COLORS = WOOL_COLORS;
   WG.SHAPE_MATS = SHAPE_MATS; WG.WOODS = WOODS;
@@ -626,6 +630,7 @@
   OPAQUE[B.TINTED_GLASS] = 0; LIGHT_BLOCK[B.TINTED_GLASS] = 15;   // 遮光ガラス：透けて見えるが、光は通さない
   LIGHT_EMIT[B.SCULK_CATALYST] = 6;
   LIGHT_EMIT[B.FIREFLY_BUSH] = 2;
+  LIGHT_EMIT[B.COPPER_TORCH] = 14; LIGHT_EMIT[B.COPPER_LANTERN] = 15; ['N', 'E', 'S', 'W'].forEach(function (d) { LIGHT_EMIT[B['COPPER_WALL_TORCH_' + d]] = 14; });
   LIGHT_EMIT[B.CAVE_VINES_LIT] = 14; LIGHT_EMIT[B.SPORE_BLOSSOM] = 2; LIGHT_EMIT[B.GLOW_LICHEN] = LIGHT_EMIT[B.GLOW_LICHEN_C] = 7;
   [1, 2, 3, 4].forEach(function (n) { LIGHT_EMIT[B['CANDLE_' + n + '_LIT']] = 3 * n; LIGHT_EMIT[B['SEA_PICKLE_' + n]] = 3 + 3 * n; });
   LIGHT_EMIT[B.CANDLE_CAKE_LIT] = 3; LIGHT_EMIT[B.SOUL_TORCH] = 10; ['N', 'E', 'S', 'W'].forEach(function (d) { LIGHT_EMIT[B['SOUL_WALL_TORCH_' + d]] = 10; });

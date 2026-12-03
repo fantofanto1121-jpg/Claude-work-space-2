@@ -456,3 +456,7 @@ D['RESIN_BRICK'] = (['................', '................', '................',
 D['SPAWN_EGG_HAPPY_GHAST'] = (EGG, {'A': ramp_from('#f6f4f0'), 'B': ramp_from('#6a9ac8')}, {}, [], [(x, y, 'B') for x, y in SPOTS])
 D['HARNESS'] = (['................', '................', '..AAAAAAAAAAAA..', '..ABBBBBBBBBBA..', '..AAAAAAAAAAAA..', '...C........C...', '...C........C...', '...C........C...',
                  '..DDD......DDD..', '..DCD......DCD..', '..DDD......DDD..'], {'A': ramp_from('#8a5a3a'), 'B': ramp_from('#e8e4dc'), 'C': ramp_from('#5a3a24'), 'D': ramp_from('#8ab8e0')})
+
+# ---- ロードマップ 第 28 段階：銅の粒・銅のゴーレムの卵 ----
+D['COPPER_NUGGET'] = (NUGGET, {'H': R['copper']}, {'w': '#f4c8a8'}, [(6, 6, 'w')])
+D['SPAWN_EGG_COPPER_GOLEM'] = (EGG, {'A': ramp_from('#c87048'), 'B': ramp_from('#5aa890')}, {}, [], [(x, y, 'B') for x, y in SPOTS])

@@ -50,7 +50,7 @@
     SHAPED.push([['##', ' S', ' S'], { '#': m[6], S: 'STICK' }, m[0] + '_HOE', 1]);
   });
   // 防具（革・金・鉄・ダイヤモンド）
-  [['LEATHER', 'LEATHER'], ['GOLDEN', 'GOLD_INGOT'], ['IRON', 'IRON_INGOT'], ['DIAMOND', 'DIAMOND']].forEach(function (m) {
+  [['LEATHER', 'LEATHER'], ['GOLDEN', 'GOLD_INGOT'], ['IRON', 'IRON_INGOT'], ['DIAMOND', 'DIAMOND'], ['COPPER', 'COPPER_INGOT']].forEach(function (m) {
     SHAPED.push([['###', '# #'], { '#': m[1] }, m[0] + '_HELMET', 1]);
     SHAPED.push([['# #', '###', '###'], { '#': m[1] }, m[0] + '_CHESTPLATE', 1]);
     SHAPED.push([['###', '# #', '# #'], { '#': m[1] }, m[0] + '_LEGGINGS', 1]);

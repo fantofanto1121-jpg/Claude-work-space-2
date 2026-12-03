@@ -201,14 +201,17 @@
     ['IRON', '鉄', 6, 2, 250, '#dcdcda', 'IRON_INGOT'], ['GOLDEN', '金', 12, 0, 32, '#e8c540', 'GOLD_INGOT'],
     ['DIAMOND', 'ダイヤモンド', 8, 3, 1561, '#62c9c0', 'DIAMOND'],
     // ネザライト：作業台では作れず、鍛冶台でダイヤモンドの道具とネザライトインゴットから作る（8 番目が「作れない」の印）
-    ['NETHERITE', 'ネザライト', 9, 4, 2031, '#4a4246', 'NETHERITE_INGOT', true]
+    ['NETHERITE', 'ネザライト', 9, 4, 2031, '#4a4246', 'NETHERITE_INGOT', true],
+    // 銅（第 28 段階）：石より少し速く長持ち、鉄より弱い。石と同じく鉄鉱石まで掘れる
+    ['COPPER', '銅', 5, 1, 190, '#c4714f', 'COPPER_INGOT']
   ];
   var TOOL_TYPES = [['PICKAXE', 'pickaxe', 'ツルハシ'], ['AXE', 'axe', '斧'], ['SHOVEL', 'shovel', 'シャベル'], ['SWORD', 'sword', '剣'], ['HOE', 'hoe', 'クワ']];
   // 防具：素材 [キーの頭, 名前, 耐久の倍率, 防御 [頭, 胴, 脚, 足], 防具の強さ, 修理の材料]、部位 [キーの尻, 名前, 耐久の基準]
   var ARMOR_MATS = [['LEATHER', '革の', 5, [1, 3, 2, 1], 0, 'LEATHER'], ['GOLDEN', '金の', 7, [2, 5, 3, 1], 0, 'GOLD_INGOT'],
     ['IRON', '鉄の', 15, [2, 6, 5, 2], 0, 'IRON_INGOT'], ['DIAMOND', 'ダイヤモンドの', 33, [3, 8, 6, 3], 2, 'DIAMOND'],
     // チェーン（作れない。防具鍛冶から買う）とネザライト（鍛冶台）
-    ['CHAINMAIL', 'チェーンの', 15, [2, 5, 4, 1], 0, 'IRON_INGOT'], ['NETHERITE', 'ネザライトの', 37, [3, 8, 6, 3], 3, 'NETHERITE_INGOT']];
+    ['CHAINMAIL', 'チェーンの', 15, [2, 5, 4, 1], 0, 'IRON_INGOT'], ['NETHERITE', 'ネザライトの', 37, [3, 8, 6, 3], 3, 'NETHERITE_INGOT'],
+    ['COPPER', '銅の', 11, [2, 4, 3, 1], 0, 'COPPER_INGOT']];
   var ARMOR_PARTS = [['HELMET', 'ヘルメット', 11], ['CHESTPLATE', 'チェストプレート', 16], ['LEGGINGS', 'レギンス', 15], ['BOOTS', 'ブーツ', 13]];
 
   // ブロックではないアイテム [キー, 名前, 形, 色, 最大スタック数]
@@ -258,7 +261,7 @@
   });
   ITEM_DATA.forEach(function (d) { ITEMS[d[0]] = { key: d[0], name: d[1], block: -1, max: d[4] || 64, shape: d[2], color: d[3] }; });
   // 攻撃力（Minecraft の値）：素手 1、ツルハシ・斧・シャベルは素材ごと
-  var ATTACK = { pickaxe: [2, 3, 4, 2, 5, 6], axe: [7, 9, 9, 7, 9, 10], shovel: [2.5, 3.5, 4.5, 2.5, 5.5, 6.5], sword: [4, 5, 6, 4, 7, 8], hoe: [1, 1, 1, 1, 1, 1] };
+  var ATTACK = { pickaxe: [2, 3, 4, 2, 5, 6, 3], axe: [7, 9, 9, 7, 9, 10, 9], shovel: [2.5, 3.5, 4.5, 2.5, 5.5, 6.5, 3.5], sword: [4, 5, 6, 4, 7, 8, 5], hoe: [1, 1, 1, 1, 1, 1, 1] };
   TOOL_MATS.forEach(function (m, mi) {
     TOOL_TYPES.forEach(function (t) {
       var key = m[0] + '_' + t[0];

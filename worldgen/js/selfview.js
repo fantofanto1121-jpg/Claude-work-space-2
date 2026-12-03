@@ -126,7 +126,7 @@
 
   // ---------------- 自分の体を描く ----------------
   var SKIN = [214, 166, 128], HAIR = [70, 46, 30], SHIRT = [62, 128, 140], PANTS = [58, 62, 120], SHOE = [64, 60, 58], EYE_W = [240, 240, 240], EYE_B = [52, 70, 140];
-  var ARMOR_RGB = { LEATHER: [140, 86, 52], CHAINMAIL: [150, 152, 156], IRON: [200, 202, 206], GOLDEN: [232, 196, 64], DIAMOND: [86, 210, 200], NETHERITE: [70, 64, 70], TURTLE: [90, 160, 70] };
+  var ARMOR_RGB = { LEATHER: [140, 86, 52], CHAINMAIL: [150, 152, 156], IRON: [200, 202, 206], GOLDEN: [232, 196, 64], DIAMOND: [86, 210, 200], NETHERITE: [70, 64, 70], TURTLE: [90, 160, 70], COPPER: [196, 113, 79] };
   function armorColor(s) { if (!s) return null; var m = /^([A-Z]+)_/.exec(s.key); return m && ARMOR_RGB[m[1]] || [180, 180, 186]; }
   function box(bt, o, s, tf, c, lt, mat, ofs) {
     bt.L = lt;

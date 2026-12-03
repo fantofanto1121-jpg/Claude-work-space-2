@@ -2329,6 +2329,40 @@ console.log('\n仕上げ 2');
   check(WG.VILLAGER_PROFS.FLETCHER && WG.VILLAGER_PROF_KEYS.indexOf('FLETCHER') >= 0, '村人に矢師（棒・火打石・糸を買い、矢・弓・クロスボウを売る）');
 })();
 
+// ---- 第 28 段階：銅の時代（js/copper28.js） ----
+(function () {
+  var i, M = WG.Craft.match, C = 'COPPER_INGOT', N = 'COPPER_NUGGET', n = null;
+  var pick = M([C, C, C, n, 'STICK', n, n, 'STICK', n], 3), chest = M([C, n, C, C, C, C, C, C, C], 3), torch = M([N, n, n, 'COAL', n, n, 'STICK', n, n], 3);
+  var nug = M([C, n, n, n, n, n, n, n, n], 3), cchest = M([C, C, C, C, 'CHEST', C, C, C, C], 3);
+  var I = WG.ITEMS, mine = WG.mining('IRON_ORE', { key: 'COPPER_PICKAXE', n: 1 }), mineD = WG.mining('DIAMOND_ORE', { key: 'COPPER_PICKAXE', n: 1 });
+  check(pick && pick.key === 'COPPER_PICKAXE' && chest && chest.key === 'COPPER_CHESTPLATE' && torch && torch.key === 'COPPER_TORCH' && torch.n === 4 && nug && nug.key === N && nug.n === 9 && cchest && cchest.key === 'COPPER_CHEST' &&
+    I.COPPER_SWORD.attack >= I.STONE_SWORD.attack && I.COPPER_SWORD.attack < I.IRON_SWORD.attack && I.COPPER_PICKAXE.dur > I.STONE_PICKAXE.dur && I.COPPER_PICKAXE.dur < I.IRON_PICKAXE.dur && I.COPPER_PICKAXE.speed > I.STONE_PICKAXE.speed && I.COPPER_CHESTPLATE.def > I.LEATHER_CHESTPLATE.def && I.COPPER_CHESTPLATE.def < I.IRON_CHESTPLATE.def &&
+    mine.harvest && !mineD.harvest && WG.LIGHT_EMIT[B.COPPER_TORCH] === 14,
+    '銅の道具・防具（石より強く鉄より弱い。鉄鉱石まで掘れる）、銅の粒・たいまつ（明るさ 14）・チェストのレシピ');
+  // 銅のゴーレム：銅ブロック＋くり抜いたカボチャ。銅のチェストから、同じ品物の入ったチェストへ運ぶ
+  var w = flatWorld(function (x, y, z) { return y <= 10 ? B.STONE : 0; }), g = playGame(w); g.setMode('creative'); g.walker.pos = [30.5, 11, 30.5];
+  w.chests = w.chests || new Map();
+  w.setBlock(2, 11, 2, B.COPPER_BLOCK); w.setBlock(2, 12, 2, B.CARVED_PUMPKIN); var built = g.tryGolem(2, 12, 2);
+  var golem = g.mobs.list.filter(function (m) { return m.type === 'COPPER_GOLEM'; })[0];
+  var cc = w.chests.get('2,11,2'); cc[0] = { key: 'COBBLESTONE', n: 20 }; cc[1] = { key: 'OAK_LOG', n: 5 };
+  w.setBlock(8, 11, 2, B.CHEST); w.chests.set('8,11,2', [{ key: 'OAK_LOG', n: 1 }].concat(new Array(26).fill(null)));
+  w.setBlock(2, 11, 8, B.CHEST); w.chests.set('2,11,8', new Array(27).fill(null));
+  for (i = 0; i < 20 * 90; i++) g.tick();
+  var logs = w.chests.get('8,11,2').reduce(function (a, s) { return a + (s && s.key === 'OAK_LOG' ? s.n : 0); }, 0);
+  var cobble = w.chests.get('2,11,8').concat(w.chests.get('8,11,2')).reduce(function (a, s) { return a + (s && s.key === 'COBBLESTONE' ? s.n : 0); }, 0);
+  check(built && golem && w.block(2, 11, 2) === B.COPPER_CHEST && logs === 6 && cobble === 20 && !cc.some(Boolean),
+    '銅のゴーレム：銅ブロックにカボチャで生まれ（銅のチェストになる）、銅のチェストの中身を運ぶ。原木は原木の入ったチェストへ（' + logs + '）、丸石は空きのあるチェストへ（' + cobble + '）');
+  // 棚：品物を 3 つ飾り、素手で取り出す。壊すと中身が落ちる
+  var sw = flatWorld(function (x, y, z) { return y <= 10 ? B.STONE : 0; }), gs = playGame(sw); gs.setMode('survival');
+  sw.setBlock(4, 11, 4, B.SHELF_S); WG.curGame = gs;
+  gs.walker.target = { id: B.SHELF_S, x: 4, y: 11, z: 4, px: 4, py: 11, pz: 5 }; gs.inv.sel = 0;
+  ['APPLE', 'DIAMOND', 'BREAD'].forEach(function (k) { gs.inv.slots[0] = { key: k, n: 2 }; gs.use(); });
+  var full = sw.shelves.get('4,11,4').every(Boolean);
+  gs.inv.slots[0] = null; gs.use(); var took = gs.inv.slots[0] && gs.inv.slots[0].key === 'BREAD';
+  sw.setBlock(4, 11, 4, B.AIR); WG.dropShelf(sw, 4, 11, 4); var dropped = gs.entities.filter(function (e) { return e.key === 'APPLE' || e.key === 'DIAMOND'; }).length;
+  check(full && took && dropped === 2, '棚：品物を 3 つ飾り、素手で右クリックすると取り出す。壊すと中身が落ちる');
+})();
+
 // ---- エンドシティの枝分かれ（js/endcity.js） ----
 (function () {
   var shapes = [], ok = true;
