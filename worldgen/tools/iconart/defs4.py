@@ -491,3 +491,14 @@ def _spear_rows():
 SPEAR_ROWS = _spear_rows()
 for _k, _r in [('WOODEN', 'wood'), ('STONE', 'stone'), ('COPPER', 'copper'), ('IRON', 'iron'), ('GOLDEN', 'gold'), ('DIAMOND', 'diamond'), ('NETHERITE', 'netherite')]:
     D[_k + '_SPEAR'] = (SPEAR_ROWS, {'H': R[_r], 'S': R['handle'], 'W': R['leather']})
+
+# ---- ロードマップ 第 36 段階：生き物の卵・オウムガイの鎧・ネザライトの馬鎧 ----
+for _k, (_a, _b) in {'NAUTILUS': ('#efe4d0', '#c86a3a'), 'ZOMBIE_NAUTILUS': ('#8a9a7a', '#5a3a3a'), 'ZOMBIE_CAMEL': ('#a8a080', '#5a6a4a'),
+                     'PARCHED_SKELETON': ('#d8c8a0', '#8a6a4a')}.items():
+    D['SPAWN_EGG_' + _k] = (EGG, {'A': ramp_from(_a), 'B': ramp_from(_b)}, {}, [], [(x, y, 'B') for x, y in SPOTS])
+D['NETHERITE_HORSE_ARMOR'] = (HA, {'A': ramp_from('#4a4246'), 'B': ramp_from('#2a2224')})
+NA = ['................', '................', '.....AAAAAA.....', '...AAABBBBAAA...', '..AABBAAAABBAA..', '..ABBAACCAABBA..', '.AABAACCCCAABAA.', '.ABBACC..CCABBA.',
+      '.ABAACC..CCAABA.', '.ABAAACCCCAAABA.', '.AABAAACCAAABAA.', '..ABBAAAAAABBA..', '..AABBBBBBBBAA..', '...AAAAAAAAAA...']
+for _m, _c in [('COPPER', '#c4714f'), ('IRON', '#c8cace'), ('GOLDEN', '#e8c440'), ('DIAMOND', '#56d2c8'), ('NETHERITE', '#4a4246')]:
+    _h = _c.lstrip('#'); _dk = '#' + ''.join('%02x' % int(int(_h[i:i + 2], 16) * 0.62) for i in (0, 2, 4))
+    D[_m + '_NAUTILUS_ARMOR'] = (NA, {'A': ramp_from(_c), 'B': ramp_from(_dk), 'C': ramp_from('#efe4d0')})

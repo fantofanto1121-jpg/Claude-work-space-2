@@ -2616,6 +2616,63 @@ console.log('\n仕上げ 2');
   var dropped = g.entities.slice(n0).some(function (e) { return /_SPEAR$/.test(e.key); });
   check(!!WG.ITEMS[zs.spear + '_SPEAR'] && poked > 0 && distNow > 1.5 && dropped, '槍を持ったゾンビ：1.5 ブロックより遠くから突いてきて、倒すと槍を落とすことがある');
 })();
+// ---- 第 36 段階：乗り物の騒ぎ（js/mounts36.js） ----
+(function () {
+  var I = WG.ITEMS, M = function (cells) { var r = WG.Craft.match(cells, 3); return r && r.key; }, T = WG.MOB_TYPES;
+  var ia = 'IRON_INGOT', sh = 'NAUTILUS_SHELL';
+  check(['NAUTILUS', 'ZOMBIE_NAUTILUS', 'ZOMBIE_CAMEL', 'PARCHED_SKELETON'].every(function (k) { return T[k] && WG.MOB_MODELS[k] && I['SPAWN_EGG_' + k] && WG.ICONS['SPAWN_EGG_' + k]; }) &&
+    ['COPPER', 'IRON', 'GOLDEN', 'DIAMOND', 'NETHERITE'].every(function (m) { return I[m + '_NAUTILUS_ARMOR'] && WG.ICONS[m + '_NAUTILUS_ARMOR']; }) &&
+    M([ia, null, ia, ia, sh, ia, ia, ia, ia]) === 'IRON_NAUTILUS_ARMOR' && (WG.smithResult({ key: 'DIAMOND_HORSE_ARMOR', n: 1 }, { key: 'NETHERITE_INGOT', n: 1 }) || {}).key === 'NETHERITE_HORSE_ARMOR' &&
+    (WG.smithResult({ key: 'DIAMOND_NAUTILUS_ARMOR', n: 1 }, { key: 'NETHERITE_INGOT', n: 1 }) || {}).key === 'NETHERITE_NAUTILUS_ARMOR' && I.NETHERITE_HORSE_ARMOR.horseArmor > I.DIAMOND_HORSE_ARMOR.horseArmor && WG.ICONS.NETHERITE_HORSE_ARMOR,
+    'オウムガイ・ゾンビオウムガイ・ゾンビラクダ・干からびた骸骨（卵付き）、オウムガイの鎧 5 種（殻と素材で作る）、ネザライトの馬鎧（鍛冶台）');
+  // 生まれるとき：バイオームごとの入れ替えと騎乗
+  var bio = 3, w = flatWorld(function (x, y, z) { return y < 10 ? B.STONE : y === 10 ? B.SAND : 0; }), g = playGame(w);
+  w.biomeAt = function () { return bio; };
+  g.setMode('survival'); g.setTime && g.setTime(18000);
+  var C = WG.MOUNT36_CHANCE, keep = Object.assign({}, C); C.horseman = C.camel = C.znautilus = C.parched = 1;
+  var ps = g.mobs.spawn('SKELETON', 4.5, 11, 4.5), hk = g.mobs.spawn('HUSK', 0.5, 11, -8.5);
+  bio = 12; var zh = g.mobs.spawn('ZOMBIE', 8.5, 11, -8.5); bio = 0; var dr = g.mobs.spawn('DROWNED', 20.5, 11, 20.5); bio = 3;
+  Object.assign(C, keep);
+  var camel = hk.mount, back = g.mobs.list.filter(function (q) { return q.mount === camel && q !== hk; })[0];
+  check(ps.type === 'PARCHED_SKELETON' && camel && camel.type === 'ZOMBIE_CAMEL' && back && back.type === 'PARCHED_SKELETON' && zh.mount && zh.mount.type === 'ZOMBIE_HORSE' && !!zh.spear &&
+    dr.mount && dr.mount.type === 'ZOMBIE_NAUTILUS', '砂漠の骸骨は干からびた骸骨、砂漠のゾンビはゾンビラクダ（後ろに干からびた骸骨）、平原のゾンビはゾンビ馬と槍、海の溺れたゾンビはゾンビオウムガイに乗る');
+  // 干からびた骸骨の矢は弱化
+  var n0 = g.mobs.arrows.length; g.mobs.shoot(ps, T.PARCHED_SKELETON); var arr = g.mobs.arrows[n0];
+  // ラクダの前と後ろに座る
+  g.walker.pos = [0.5, 11, -2.5]; g.mobs.tick();
+  var sep = Math.hypot(hk.x - back.x, hk.z - back.z);
+  check(arr && arr.effect === 'WEAKNESS' && sep > 0.8 && sep < 1 && Math.abs(hk.y - camel.y - 1.55) < 0.01, '干からびた骸骨の矢は弱化。ゾンビラクダには前と後ろに 1 人ずつ座る');
+  // 乗った敵が追いかけてくる
+  var hz = zh.mount, d0 = Math.hypot(hz.x - g.walker.pos[0], hz.z - g.walker.pos[2]); g.health = 20;
+  for (var i = 0; i < 40; i++) { g.walker.pos = [0.5, 11, -2.5]; g.mobs.tick(); }
+  var d1 = Math.hypot(hz.x - g.walker.pos[0], hz.z - g.walker.pos[2]);
+  check(d1 < d0 - 2 && !zh.dead && zh.mount === hz, 'ゾンビ騎兵：ゾンビ馬がプレイヤーのほうへ駆けてくる（' + d0.toFixed(1) + ' → ' + d1.toFixed(1) + '）');
+  // オウムガイ：なつける（フグ）、なつく前は鞍が付かない、鎧でダメージが減る
+  var ww = flatWorld(function (x, y, z) { return y < 4 ? B.STONE : y <= 30 ? B.WATER : 0; }), g2 = playGame(ww); ww.biomeAt = function () { return 0; };
+  g2.setMode('survival'); g2.walker.pos = [0.5, 20, 3.5];
+  var na = g2.mobs.spawn('NAUTILUS', 0.5, 18, 0.5), nb = g2.mobs.spawn('NAUTILUS', 4.5, 18, 0.5);
+  g2.inv.clear(); g2.inv.slots[0] = { key: 'SADDLE', n: 1 }; g2.inv.sel = 0; g2.mobs.target = { mob: nb, dist: 1 }; g2.use(); var noSaddle = !nb.saddled;
+  g2.inv.slots[0] = { key: 'PUFFERFISH', n: 5 }; var rnd = Math.random; Math.random = function () { return 0.1; }; g2.mobs.target = { mob: na, dist: 1 }; g2.use(); Math.random = rnd;
+  g2.inv.slots[0] = { key: 'SADDLE', n: 1 }; g2.mobs.target = { mob: na, dist: 1 }; g2.use();
+  g2.inv.slots[0] = { key: 'IRON_NAUTILUS_ARMOR', n: 1 }; g2.mobs.target = { mob: na, dist: 1 }; g2.use();
+  var hp0 = na.hp; na.invul = 0; g2.mobs.hurt(na, 10, null); var took = hp0 - na.hp; na.hp = na.maxHp;
+  check(noSaddle && na.tame && na.saddled && na.narmor === 'IRON_NAUTILUS_ARMOR' && Math.abs(took - 8) < 1e-6, 'オウムガイ：フグでなつき、なついてから鞍が付く。鉄の鎧で受けるダメージが 2 割減る');
+  // 乗って泳ぐ：見ている向きへ（上を向くと上へ）、スペースで突進、乗っている間は息が続く
+  g2.mobs.target = null; g2.mount(na); var wk = g2.walker; wk.yaw = 0; wk.pitch = 0.6; wk.keys = {}; g2.air = 10;
+  var z0 = na.z, y0 = na.y;
+  for (var k = 0; k < 20; k++) { na.ctrl = { f: 1, s: 0 }; wk.pos = [na.x, na.y + 0.95, na.z]; g2.mobs.tick(); }
+  var moved = z0 - na.z, rose = na.y - y0, v0 = Math.hypot(na.vx, na.vy, na.vz);
+  wk.keys = { Space: true }; na.ctrl = { f: 1, s: 0 }; g2.mobs.tick(); var v1 = Math.hypot(na.vx, na.vy, na.vz);
+  check(moved > 2 && rose > 1 && v1 > v0 + 0.4 && g2.air === 300, 'オウムガイに乗る：見ている向きへ泳ぎ（前へ ' + moved.toFixed(1) + '・上へ ' + rose.toFixed(1) + '）、スペースで突進、息が続く');
+  g2.dismount && g2.dismount();
+  // ゾンビオウムガイ：溺れたゾンビを乗せて、水の中を追ってくる
+  g2.setTime && g2.setTime(18000); bio = 0; ww.biomeAt = function () { return 0; };
+  WG.MOUNT36_CHANCE.znautilus = 1; var dz = g2.mobs.spawn('DROWNED', 0.5, 15, -10.5); WG.MOUNT36_CHANCE.znautilus = keep.znautilus;
+  var zn = dz.mount; wk.pos = [0.5, 15, 2.5]; var e0 = Math.hypot(zn.x - 0.5, zn.z - 2.5);
+  for (var j = 0; j < 30; j++) { wk.pos = [0.5, 15, 2.5]; wk.eye = [0.5, 16.6, 2.5]; g2.mobs.tick(); }
+  var e1 = Math.hypot(zn.x - 0.5, zn.z - 2.5);
+  check(zn && zn.type === 'ZOMBIE_NAUTILUS' && e1 < e0 - 3 && dz.mount === zn, 'ゾンビオウムガイ：溺れたゾンビを乗せて、水の中を追ってくる（' + e0.toFixed(1) + ' → ' + e1.toFixed(1) + '）');
+})();
 // ---- エンドシティの枝分かれ（js/endcity.js） ----
 (function () {
   var shapes = [], ok = true;
