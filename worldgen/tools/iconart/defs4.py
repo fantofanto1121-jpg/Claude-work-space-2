@@ -464,3 +464,30 @@ D['SPAWN_EGG_COPPER_GOLEM'] = (EGG, {'A': ramp_from('#c87048'), 'B': ramp_from('
 # ---- ロードマップ 第 32 段階：青くなったジャガイモ ----
 D['POISONOUS_POTATO'] = (['................', '................', '................', '.....AAAAA......', '...AABBBBBAA....', '..ABBCBBBBCBA...', '.ABBBBBBCBBBBA..', '.ABCBBBBBBBCBBA.',
                           '.ABBBBCBBBBBBBA.', '..ABBBBBBCBBBA..', '...ABBCBBBBBA...', '....AABBBBAA....', '......AAAA......'], {'A': ramp_from('#4a5a1e'), 'B': ramp_from('#b8c060'), 'C': ramp_from('#6a8a2a')})
+
+# ---- ロードマップ 第 35 段階：槍（柄は斜めの 2 ドット、穂先は木の葉の形。穂先の下に革の巻き） ----
+import math as _m
+def _spear_rows():
+    g = [['.'] * 16 for _ in range(16)]
+    for x in range(1, 9):
+        y = 14 - x
+        g[y][x] = 'S'; g[y][x + 1] = 'S'
+    ax, ay, bx, by = 8.6, 6.4, 14.7, 0.3
+    L = _m.hypot(bx - ax, by - ay)
+    for py in range(16):
+        for px in range(16):
+            cx, cy = px + 0.5, py + 0.5
+            t = ((cx - ax) * (bx - ax) + (cy - ay) * (by - ay)) / (L * L)
+            if t < 0 or t > 1:
+                continue
+            d = abs((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / L
+            r = 0.3 + 1.45 * (t / 0.35 if t < 0.35 else (1 - t) / 0.65)
+            if d <= r:
+                g[py][px] = 'H'
+    for x, y in [(7, 7), (8, 7), (6, 8), (7, 8)]:
+        g[y][x] = 'W'
+    g[13][1] = 'H'; g[13][2] = 'H'
+    return ["".join(r) for r in g]
+SPEAR_ROWS = _spear_rows()
+for _k, _r in [('WOODEN', 'wood'), ('STONE', 'stone'), ('COPPER', 'copper'), ('IRON', 'iron'), ('GOLDEN', 'gold'), ('DIAMOND', 'diamond'), ('NETHERITE', 'netherite')]:
+    D[_k + '_SPEAR'] = (SPEAR_ROWS, {'H': R[_r], 'S': R['handle'], 'W': R['leather']})

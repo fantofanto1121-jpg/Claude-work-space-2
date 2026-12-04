@@ -2567,6 +2567,55 @@ console.log('\n仕上げ 2');
     '/locate biome（' + lb + '）・/xp query・/time query、入力中のコマンドの候補');
 })();
 
+// ---- 第 35 段階：槍（js/spears35.js） ----
+(function () {
+  var I = WG.ITEMS, keys = ['WOODEN', 'STONE', 'COPPER', 'IRON', 'GOLDEN', 'DIAMOND', 'NETHERITE'].map(function (m) { return m + '_SPEAR'; });
+  var M = function (cells) { var r = WG.Craft.match(cells, 3); return r && r.key; };
+  check(keys.every(function (k) { return I[k] && I[k].spear && I[k].dur > 0 && WG.ICONS[k]; }) && I.NETHERITE_SPEAR.attack > I.DIAMOND_SPEAR.attack && I.DIAMOND_SPEAR.attack < I.DIAMOND_SWORD.attack &&
+    M([null, null, 'IRON_INGOT', null, 'STICK', null, 'STICK', null, null]) === 'IRON_SPEAR' && M([null, null, 'OAK_PLANKS', null, 'STICK', null, 'STICK', null, null]) === 'WOODEN_SPEAR' &&
+    M([null, null, 'COPPER_INGOT', null, 'STICK', null, 'STICK', null, null]) === 'COPPER_SPEAR' && !M([null, null, 'NETHERITE_INGOT', null, 'STICK', null, 'STICK', null, null]) &&
+    (WG.smithResult({ key: 'DIAMOND_SPEAR', n: 1 }, { key: 'NETHERITE_INGOT', n: 1 }) || {}).key === 'NETHERITE_SPEAR',
+    '槍：7 種類（アイコン付き）。素材と棒 2 本を斜めに並べて作り、ネザライトは鍛冶台。突きのダメージは剣より小さい');
+  check(WG.enchApplies('LUNGE', 'IRON_SPEAR') && !WG.enchApplies('LUNGE', 'IRON_SWORD') && WG.enchApplies('SHARPNESS', 'IRON_SPEAR') && WG.enchApplies('LOOTING', 'IRON_SPEAR') &&
+    !WG.enchApplies('SWEEPING_EDGE', 'IRON_SPEAR') && WG.enchApplies('LUNGE', 'ENCHANTED_BOOK') && WG.enchantOffers('IRON_SPEAR', 15, Math.random).length > 0,
+    '槍のエンチャント：突進・ダメージ増加・ドロップ増加は付き、範囲ダメージ増加は付かない（突進は剣には付かない）');
+  var w = flatWorld(function (x, y, z) { return y < 10 ? B.STONE : y === 10 ? B.GRASS : 0; }), g = playGame(w);
+  g.setMode('survival'); g.setTime && g.setTime(6000);
+  var wk = g.walker; wk.pos = [0.5, 11, 0.5]; wk.yaw = 0; wk.pitch = 0; wk.eye = [0.5, 12.62, 0.5]; wk.dir = [0, 0, -1];
+  g.inv.clear(); g.inv.slots[0] = { key: 'IRON_SPEAR', n: 1 }; g.inv.sel = 0;
+  // 突き：届く距離 4.5（剣は 3）
+  var z1 = g.mobs.spawn('PIG', 0.5, 11, -3.4); z1.spear = null;
+  var eyeLow = [0.5, 11.5, 0.5], reachSpear = !!g.mobs.pick(eyeLow, wk.dir, 3); g.inv.slots[0] = { key: 'IRON_SWORD', n: 1 }; var reachSword = !!g.mobs.pick(eyeLow, wk.dir, 3); g.inv.slots[0] = { key: 'IRON_SPEAR', n: 1 };
+  check(reachSpear && !reachSword, '槍の突き：3.9 ブロック先の生き物に届く（剣は届かない）');
+  // 構え：走ってぶつかるとダメージとはじき飛ばし、歩く速さでは効かない
+  function charge(speed, n) { g.spT = 0; g.spHit = null; g.spTired = false; g.mouseR = true; for (var i = 0; i < n; i++) { wk.vel = [0, 0, -speed]; z1.px = z1.x; z1.pz = z1.z; g.tickSpear(g.inv.held()); } }
+  z1.hp = z1.maxHp = 100; z1.x = z1.px = 0.5; z1.z = z1.pz = -2.5; z1.invul = 0; z1.vz = 0;
+  charge(0.2, 14); var slow = 100 - z1.hp;
+  z1.invul = 0; charge(0.3, 14); var fast = 100 - z1.hp, kb = z1.vz;
+  check(slow === 0 && fast === Math.floor(6 * 0.95) && kb < -0.5 && g.spearLast && g.spearLast.stage === 2, '槍の構え：歩く速さ（4 ブロック／秒）では効かず、走る速さ（6）でぶつかると 5 のダメージと大きなはじき飛ばし');
+  // 馬に乗って突くと、もっと強い。乗っている者は落ちる
+  z1.invul = 0; var hp0 = z1.hp; var horse = g.mobs.spawn('HORSE', 0.5, 11, 0.5); g.riding = horse; horse.px = horse.x; horse.pz = horse.z + 0.6;
+  var rider = g.mobs.spawn('ZOMBIE', 0.5, 11.6, -2.5); rider.mount = z1;
+  g.spT = 0; g.spHit = null; g.spTired = false; g.mouseR = true; for (var i = 0; i < 12; i++) { z1.px = z1.x; z1.pz = z1.z; horse.px = horse.x; horse.pz = horse.z + 0.6; g.tickSpear(g.inv.held()); }
+  var horseDmg = hp0 - z1.hp; g.riding = null; horse.dead = 1;
+  check(horseDmg === Math.floor(12 * 0.95) && !rider.mount, '槍の構え：馬で駆けて（12 ブロック／秒）ぶつかると 11 のダメージ、乗っている者は落ちる');
+  // 長く構えると疲れて効かなくなる（離すと戻る）
+  z1.invul = 0; charge(0.3, 8 + 90 + 2); var tired = g.spearStage(); g.mouseR = false; g.tickSpear(g.inv.held()); var after = g.spearStage();
+  check(tired === 4 && after === 0, '槍の構え：鉄の槍は 4.5 秒で疲れ、離すと元に戻る');
+  // 突進：左クリックで前へ跳ぶ（空腹のときは跳べない）
+  g.inv.slots[0] = { key: 'IRON_SPEAR', n: 1, ench: { LUNGE: 2 } }; wk.vel = [0, 0, 0]; wk.onGround = true; g.food = 20; g.lungeCd = 0;
+  g.mouse(0, true); g.mouse(0, false); var lunge = -wk.vel[2];
+  wk.vel = [0, 0, 0]; g.food = 5; g.lungeCd = 0; g.mouse(0, true); g.mouse(0, false); var hungry = -wk.vel[2];
+  check(lunge > 0.9 && hungry === 0, '突進 II：突くと前へ跳び出す（空腹度 6 以下では跳ばない）');
+  // 槍を持ったゾンビ：少し離れた所から突く。倒すとまれに落とす
+  WG.SPEAR_ZOMBIE_CHANCE = 1; var zs = g.mobs.spawn('ZOMBIE', 0.5, 11, -1.7); WG.SPEAR_ZOMBIE_CHANCE = 0.05;
+  z1.dead = 1; rider.dead = 1; g.setTime && g.setTime(18000); g.health = 20; g.invuln = 0; zs.ai.cd = 0; zs.angry = true;
+  for (var k = 0; k < 2; k++) g.mobs.tick();
+  var poked = 20 - g.health, distNow = Math.hypot(zs.x - wk.pos[0], zs.z - wk.pos[2]);
+  var rnd = Math.random; Math.random = function () { return 0.01; }; zs.byPlayer = true; var n0 = g.entities.length; g.mobs.die(zs); Math.random = rnd;
+  var dropped = g.entities.slice(n0).some(function (e) { return /_SPEAR$/.test(e.key); });
+  check(!!WG.ITEMS[zs.spear + '_SPEAR'] && poked > 0 && distNow > 1.5 && dropped, '槍を持ったゾンビ：1.5 ブロックより遠くから突いてきて、倒すと槍を落とすことがある');
+})();
 // ---- エンドシティの枝分かれ（js/endcity.js） ----
 (function () {
   var shapes = [], ok = true;

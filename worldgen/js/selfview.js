@@ -239,6 +239,9 @@
       if (tile == null) return;
       // 手から前上へ伸びる 1 枚の絵（両面）
       var sx = left ? 7 : -7, A = tf(hx, 10, -2), Bq = tf(hx, 20, -6), C = tf(hx + sx, 16, -13), D = tf(hx + sx, 6, -9);   // 斜めに持つ（前からも後ろからも見える）
+      // 槍を構えている間は、穂先を前へ寝かせる（js/spears35.js）
+      var stg = it.spear && !left && self.spearStage ? self.spearStage() : 0;
+      if (stg >= 2 && stg <= 3) { A = tf(hx, 11, 7); Bq = tf(hx, 23, -5); C = tf(hx, 11, -17); D = tf(hx, -1, -5); }
       WG.quad3d(solid, [Bq, C, D, A], tile, [255, 255, 255], lt);
       WG.quad3d(solid, [C, Bq, A, D], tile, [255, 255, 255], lt);
       void P0; void up; void side; void self;

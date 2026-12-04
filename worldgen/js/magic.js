@@ -98,6 +98,7 @@
   function applies(e, cat) {
     if (cat === 'book') return true;
     if (!cat) return false;
+    if (/_SPEAR$/.test(arguments[2] || '')) { if (e.key === 'SWEEPING_EDGE') return false; if (e.on === 'spear') return true; }   // 槍（js/spears35.js）
     if (e.on === 'any') return true;
     if (e.on === 'armor') return /^armor/.test(cat);
     if (e.on === 'head') return cat === 'armor0';
