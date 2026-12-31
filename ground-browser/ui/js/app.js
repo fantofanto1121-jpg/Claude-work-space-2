@@ -365,6 +365,8 @@ async function act(cmd, el) {
     case 'http': S.httpOk.push(a); await syncHost(); go(cur().error.url.replace(/^https:/, 'http:')); break;
     case 'star': { const t = cur(); if (!t?.url) break; const i = S.marks.findIndex(m => m.url === t.url); if (i < 0) { S.marks.unshift({ url: t.url, title: t.title, t: Date.now() }); delete S.dead[t.url]; } else { S.marks.splice(i, 1); S.dead[t.url] = Date.now(); } syncSoon(); toast(i < 0 ? 'ブックマークに入れました' : 'ブックマークから外しました'); render(); break; }
     case 'delmark': S.dead[S.marks[a].url] = Date.now(); S.marks.splice(a, 1); syncSoon(); save(); again(); break;
+    case 'refno': delete $('#ask').dataset.ref; $('#ask').hidden = true; break;
+    case 'refopen': { let ok = false; try { ok = await host.call('refused.open', a); } catch {} delete $('#ask').dataset.ref; $('#ask').hidden = true; toast(ok ? '普段のブラウザで開きました' : '普段のブラウザを開けませんでした'); break; }
     case 'delhist': S.history.splice(a, 1); save(); again(); break;
     case 'clearhist': S.history = []; save(); again(); break;
     case 'recmode': vMode = 'recover'; again(); break; case 'vadd': vMode = vMode === 'add' ? '' : 'add'; again(); break;
@@ -444,7 +446,9 @@ host?.on((type, d) => {
   if (type === 'own') { const h = hostOf(d.url); live.own.set(h, { n: (live.own.get(h)?.n || 0) + 1, why: d.why || live.own.get(h)?.why }); }
   if (type === 'locked' && sheetNow === 'vault') { vMode = ''; again(); }
   if (type === 'download') toast(d.state === 'completed' ? `保存しました: ${d.name}` : `保存できませんでした: ${d.name}`);
-  if (type === 'permission') { const n = { media: 'カメラとマイク', geolocation: '現在地', notifications: '通知', 'clipboard-read': 'クリップボードの読み取り', midi: 'MIDI機器' }[d.perm]; $('#ask').innerHTML = `<div><b>${esc(d.origin)}</b><br>${n}の利用を求めています</div><button class="btn q" data-do="deny:${d.id}">許可しない</button><button class="btn" data-do="allow:${d.id}">許可</button>`; $('#ask').hidden = false; }
+  if (type === 'refused') { $('#ask').innerHTML = `<div><b>Googleがこのブラウザからのログインを断りました</b><br>${esc(d.host)} を普段のブラウザで開けます</div><button class="btn q" data-do="refno">閉じる</button><button class="btn" data-do="refopen:${d.id}">普段のブラウザで開く</button>`; $('#ask').dataset.ref = d.id; $('#ask').hidden = false; }
+  if (type === 'refusedend' && $('#ask').dataset.ref === d.id) { delete $('#ask').dataset.ref; $('#ask').hidden = true; }
+  if (type === 'permission') { delete $('#ask').dataset.ref; const n = { media: 'カメラとマイク', geolocation: '現在地', notifications: '通知', 'clipboard-read': 'クリップボードの読み取り', midi: 'MIDI機器' }[d.perm]; $('#ask').innerHTML = `<div><b>${esc(d.origin)}</b><br>${n}の利用を求めています</div><button class="btn q" data-do="deny:${d.id}">許可しない</button><button class="btn" data-do="allow:${d.id}">許可</button>`; $('#ask').hidden = false; }
   if (type === 'memory') { live.mem = d.mb; if (S.set.memMB && d.mb > S.set.memMB) { const t = S.tabs.filter(x => x !== cur() && x.url && !x.sleep).sort((a, b) => a.used - b.used)[0]; if (suspend(t)) renderTabs(); } }
 });
 setInterval(() => { if (!S.set.sleepMin) return; const lim = Date.now() - S.set.sleepMin * 6e4; const c = cur(); if (c) c.used = Date.now(); if (S.tabs.filter(t => t.used < lim && suspend(t)).length) renderTabs(); }, 30000);

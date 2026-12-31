@@ -140,6 +140,8 @@ function startUpdates() { // 画面から設定を受け取ってから始める
 
 const DOH = { cloudflare: 'https://cloudflare-dns.com/dns-query', quad9: 'https://dns.quad9.net/dns-query', iij: 'https://public.dns.iij.jp/dns-query' };
 const api = {
+  // 開けるのは、断られたときに控えたページだけ
+  'refused.open': async id => { const r = refused.get(id); if (!r) return false; await shell.openExternal(r.url); if (popupWc.has(r.wc)) BrowserWindow.fromWebContents(webContents.fromId(r.wc))?.close(); return true; },
   config(c) {
     cfg = { ...cfg, ...c };
     app.configureHostResolver(DOH[cfg.doh] ? { secureDnsMode: 'secure', secureDnsServers: [DOH[cfg.doh]] } : { secureDnsMode: 'off' });
@@ -181,7 +183,8 @@ ipcMain.handle('ground', async (e, name, ...args) => {
 /* ---------- 窓 ---------- */
 // ページが開く窓。大きさを指定した窓（「〜でログイン」や決済）は元のページと話せるように本物の窓で開き、ほかは新しいタブにする
 const outside = url => { if (/^(mailto|tel):/i.test(url)) shell.openExternal(url).catch(() => {}); };
-function openers(wc) {
+function openers(wc, start) {
+  refusal(wc, start);
   wc.setWindowOpenHandler(({ url, disposition }) => {
     const from = wc.getURL(), web = /^https?:/.test(url);
     if (web && guarded(from) && siteOf(from) !== siteOf(url) && (trackers.match(new URL(url)) || lists.engine?.match(ask({ id: 0, webContentsId: wc.id, url, resourceType: 'subFrame' }, from)).match)) { send('blocked', { wc: wc.id, host: new URL(url).hostname, cat: '広告', site: new URL(from).hostname }); return { action: 'deny' }; }
@@ -193,11 +196,23 @@ function openers(wc) {
   wc.on('will-navigate', guard); wc.on('will-redirect', guard);
   wc.on('did-create-window', w => {
     const c = w.webContents, name = () => { let h = ''; try { h = new URL(c.getURL()).host; } catch {} w.setTitle(h ? `${h} - ${c.getTitle()}` : 'Ground'); }; // どのサイトの窓かを必ず見せる
-    popupWc.add(c.id); w.removeMenu(); w.on('page-title-updated', e => { e.preventDefault(); name(); }); c.on('did-navigate', name); openers(c); c.setWebRTCIPHandlingPolicy('default_public_interface_only');
+    popupWc.add(c.id); w.removeMenu(); w.on('page-title-updated', e => { e.preventDefault(); name(); }); c.on('did-navigate', name); openers(c, /^https?:/.test(wc.getURL()) ? wc.getURL() : ''); c.setWebRTCIPHandlingPolicy('default_public_interface_only');
     w.on('closed', () => popupWc.delete(c.id));
   });
 }
 const popupWc = new Set();
+// Google は組み込み型のブラウザからのログインを断る。断られたら、元のページを普段のブラウザで開けるように知らせる
+const refused = new Map();
+function refusal(wc, from = '') {
+  let id = null; const end = () => { if (id) { refused.delete(id); send('refusedend', { id }); id = null; } };
+  const see = url => {
+    let u; try { u = new URL(url); } catch { return; } if (u.protocol !== 'https:' && u.protocol !== 'http:') return;
+    if (u.hostname !== 'accounts.google.com') { from = url; return end(); }
+    if (!/\/signin\/rejected$/.test(u.pathname)) return end(); if (id) return;
+    id = randomUUID(); const to = from || 'https://accounts.google.com/'; refused.set(id, { url: to, wc: wc.id }); send('refused', { id, host: new URL(to).hostname });
+  };
+  wc.on('did-navigate', (_e, url) => see(url)); wc.on('did-navigate-in-page', (_e, url, main) => { if (main) see(url); }); wc.on('destroyed', end);
+}
 app.on('web-contents-created', (_e, wc) => {
   wc.on('will-attach-webview', (ev, prefs, params) => {
     if (!/^(persist:space-[\w-]+|private)$/.test(params.partition || '')) return ev.preventDefault();
