@@ -41,3 +41,10 @@ test('同期: 別々の金庫をひとつにする、壊れた包みを断る', 
 test('同期: 復旧で変えたマスターパスワードも伝わる', async () => {
   const a = new Vault({ argon2id, store: mem() }), b = new Vault({ argon2id, store: mem() }), code = await a.setup(PW); await b.join(await a.share(), PW); await new Promise(r => setTimeout(r, 5)); a.lock(); await a.recover(code, 'atarashii-kagi-1'); await b.absorb(await a.share()); b.lock(); await assert.rejects(b.unlock(PW), /wrong/); await b.unlock('atarashii-kagi-1');
 });
+test('点検: 使い回しと弱いものを見つけ、パスワードは返さない', async () => {
+  const v = new Vault({ argon2id, store: mem() }); await v.setup(PW); await assert.doesNotReject(v.audit());
+  await v.add([['a', 'Tq7-wmzL2x.Rk9'], ['b', 'Tq7-wmzL2x.Rk9'], ['c', 'x9!Fk'], ['d', 'mypassword!77'], ['e', 'hdkeuvnwoxz'], ['library', 'Library-2031!z'], ['ok', 'u7.Wd-pQm3_Zs8vN']].map(([h, pass]) => ({ title: h, url: `https://${h}.example`, user: 'u', pass })));
+  const r = await v.audit(), by = Object.fromEntries(r.list.map(x => [x.title, [x.same, x.weak]])); assert.equal(r.all, 7);
+  assert.deepEqual(by, { a: [1, ''], b: [1, ''], c: [0, 'short'], d: [0, 'guess'], e: [0, 'plain'], library: [0, 'guess'] }); assert(!JSON.stringify(r).includes('Tq7'));
+  v.lock(); await assert.rejects(v.audit(), /locked/);
+});

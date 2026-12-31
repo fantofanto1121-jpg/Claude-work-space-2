@@ -190,6 +190,7 @@ const api = {
   'vault.unlock': pw => vault.unlock(pw),
   'vault.recover': (c, pw) => vault.recover(c, pw),
   'vault.lock': () => lockVault(),
+  'vault.audit': () => vault.audit(),
   'vault.add': l => vault.add(l),
   'vault.remove': id => vault.remove(id),
   'vault.list': () => vault.list(),
@@ -252,6 +253,17 @@ Object.assign(api, {
     return { title: s(r?.title, 300), blocks: (Array.isArray(r?.blocks) ? r.blocks : []).slice(0, 1600).map(b => ({ k: ['h2', 'h3', 'p', 'li', 'q', 'pre'].includes(b?.k) ? b.k : 'p', s: s(b?.s, 20000) })) };
   },
   async 'page.shot'(wc) { const w = need(wc), i = await w.capturePage(); if (i.isEmpty()) throw new Error('empty'); return saveAs(w, 'png', i.toPNG()); },
+  // 下まで一度送って絵を読み込ませてから、ページ全体を1枚に撮る
+  async 'page.full'(wc) {
+    const w = need(wc), d = w.debugger, had = d.isAttached();
+    await inPage(w, `(async () => { const y = scrollY, x = scrollX, H = innerHeight, wait = () => new Promise(r => setTimeout(r, 70)); for (let i = 0; i * H < Math.min(document.documentElement.scrollHeight, 16000); i++) { scrollTo({ left: x, top: i * H, behavior: 'instant' }); await wait(); } scrollTo({ left: x, top: y, behavior: 'instant' }); await wait(); })()`);
+    if (!had) d.attach('1.3');
+    try {
+      const m = await d.sendCommand('Page.getLayoutMetrics'), z = m.cssContentSize, height = Math.min(z.height, 16000);
+      const r = await d.sendCommand('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: Math.min(z.width, 8000), height, scale: 1 } });
+      return { name: await saveAs(w, 'png', Buffer.from(r.data, 'base64')), cut: z.height > height };
+    } finally { if (!had) try { d.detach(); } catch {} }
+  },
   async 'page.pdf'(wc, o) { const w = need(wc), p = printOpts(o); return saveAs(w, 'pdf', await w.printToPDF({ printBackground: p.bg, landscape: p.land, scale: p.scale / 100, displayHeaderFooter: p.head, pageSize: 'A4' })); },
   // OSの印刷の画面を開く。やめたときは何も言わない
   async 'page.print'(wc, o) {

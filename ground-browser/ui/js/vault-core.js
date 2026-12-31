@@ -118,6 +118,16 @@
       const a = `${it.id}/${it.ver}`, ik = await open(this.need(), it.key, a + '/key'), p = td.decode(await open(ik, it.pass, a + '/pass')); ik.fill(0); return p;
     }
     // 正式なアドレスが完全に一致し、HTTPSのときだけ候補にする
+    // 使い回しと弱いものを端末の中だけで調べる。パスワード自体は返さない
+    async audit() {
+      const l = await this.list(), by = new Map(), out = []; for (const i of l) { const p = await this.reveal(i.id); (by.get(p) || by.set(p, []).get(p)).push(i); }
+      for (const [p, g] of by) for (const i of g) {
+        const low = p.toLowerCase(), kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter(r => r.test(p)).length, site = String(i.url).replace(/^https?:\/\/(www\.)?/, '').split('.')[0], user = String(i.user || '').split('@')[0].toLowerCase();
+        const weak = p.length < 10 ? 'short' : /^(.)\1+$|0123|1234|abcd|qwer|asdf|zxcv|passw|admin|letmein|iloveyou/.test(low) || (user.length >= 4 && low.includes(user)) || (site.length >= 4 && low.includes(site.toLowerCase())) ? 'guess' : kinds < 2 && p.length < 16 ? 'plain' : '';
+        if (g.length > 1 || weak) out.push({ id: i.id, title: i.title, url: i.url, user: i.user, same: g.length - 1, weak });
+      }
+      return { all: l.length, list: out.sort((a, b) => (b.same > 0) + !!b.weak - (a.same > 0) - !!a.weak || b.same - a.same) };
+    }
     async candidates(pageUrl) { let o; try { const u = new URL(pageUrl); if (u.protocol !== 'https:') return []; o = u.origin; } catch { return []; } return (await this.list()).filter(i => originOf(i.url) === o); }
   }
   root.GroundVault = { Vault, originOf };

@@ -296,3 +296,15 @@ select.no{border-color:var(--mark)!important;color:var(--mark)!important;font-we
 @media(max-width:760px){.kgrid{columns:1}.sbox{margin-right:0}}
 @media(prefers-reduced-motion:reduce){.dragging .tab{transition:none}}
 #pop .prow .seg{margin:0}
+
+/* 季節、やること、点検、拡大率 */
+#season{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}#season[hidden]{display:none}
+.tick{display:flex;align-items:center;gap:11px;text-align:left;min-width:0}.tick i{width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1.6px currentColor;flex:none;display:grid;place-items:center;transition:background .15s}.tick:hover i{background:#8883}.tick svg{width:16px;height:16px;fill:none;stroke:var(--p);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.tick[aria-checked=true] i{background:var(--mark);box-shadow:none}
+.todos{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:calc(34*var(--u));max-width:min(calc(760*var(--u)),100vw - 36px);animation:show .5s ease}.todos button{height:40px;padding:0 17px 0 12px;border-radius:20px;font-size:13px;font-weight:500;background:#FFFDF8;color:#4A2C20;box-shadow:0 2px 10px #6b431f21}.todos .tick{max-width:260px}.todos .tick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.todos .tick i{color:#A9502F}.todos .tmore{padding:0 16px}
+[data-look=dusk] .todos button{background:#4a4463e6;color:#fff;box-shadow:inset 0 0 0 1px #ffffff24}[data-look=dusk] .todos i{color:#FBE3BC}[data-look=contour] .todos{justify-content:flex-start;margin-left:calc(10*var(--u))}[data-look=contour] .todos button{background:#26342e;color:#EDE6D6;border-radius:9px;box-shadow:none}[data-look=contour] .todos i{color:#DCC9A0}
+.td .tick{flex:1;min-height:44px}.td .tick span{overflow-wrap:anywhere}.td .tick i{color:var(--mark)}.td .tick[aria-checked=true] span{color:var(--psub);text-decoration:line-through}.fren .btn{flex:none}
+.aud{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 16px}.aud>div{background:var(--ph);border-radius:14px;padding:14px 18px}.aud b{display:block;font-size:30px;line-height:1.25;font-variant-numeric:tabular-nums}.aud small{color:var(--psub);font-size:13px}.aud .no b{color:var(--mark)}.row small.why{color:var(--mark);white-space:normal;font-weight:500}
+.zpill{height:26px;padding:0 9px;border-radius:13px;font-size:12px;font-variant-numeric:tabular-nums;background:#0000000f;color:var(--fieldink);flex:none}.zpill:hover{background:#0000001c}
+.jk{min-width:44px;height:30px;padding:0 10px;display:grid;place-items:center;border-radius:8px;background:var(--ph);font:600 13px "Noto Sans JP";color:var(--mark);flex:none}.jform{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.jform #jp-k,.jform #jp-n{flex:1 1 110px;width:auto}.jform #jp-u{flex:3 1 240px;width:auto}.jform .err{flex:1 0 100%}.jform .err:empty{display:none}
+@media(min-width:561px){#sheet>nav button{min-height:33px}#sheet>nav{padding-block:14px}}
+@media(max-width:560px){.aud>div{padding:12px}.todos{gap:8px;margin-top:22px}}
