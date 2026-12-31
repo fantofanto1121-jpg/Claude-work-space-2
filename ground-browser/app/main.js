@@ -7,6 +7,9 @@ const lists = require('./lists'), exts = require('./extensions'), sync = require
 
 const UI = path.join(__dirname, '../ui'), HOME = 'ground://ui/index.html';
 app.setName('Ground');
+// 窓とタスクバーの絵柄。Windows は寸法ごとに描き分けた ico を使う
+const ICON = path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
+if (process.platform === 'win32') app.setAppUserModelId('Ground.Browser'); // Electron と別のアプリとしてタスクバーに並べる
 if (process.env.GROUND_DATA) app.setPath('userData', process.env.GROUND_DATA);
 protocol.registerSchemesAsPrivileged([{ scheme: 'ground', privileges: { standard: true, secure: true, supportFetchAPI: true } },
   { scheme: 'ground-stub', privileges: { standard: true, secure: true, bypassCSP: true, corsEnabled: true, supportFetchAPI: true } }]);
@@ -182,7 +185,7 @@ function openers(wc) {
   wc.setWindowOpenHandler(({ url, disposition }) => {
     const from = wc.getURL(), web = /^https?:/.test(url);
     if (web && guarded(from) && siteOf(from) !== siteOf(url) && (trackers.match(new URL(url)) || lists.engine?.match(ask({ id: 0, webContentsId: wc.id, url, resourceType: 'subFrame' }, from)).match)) { send('blocked', { wc: wc.id, host: new URL(url).hostname, cat: '広告', site: new URL(from).hostname }); return { action: 'deny' }; }
-    if (disposition === 'new-window' && (web || /^about:blank/.test(url) || !url)) return { action: 'allow', overrideBrowserWindowOptions: { parent: win, autoHideMenuBar: true, frame: true, titleBarStyle: 'default', fullscreen: false, webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true, spellcheck: false, webviewTag: false } } };
+    if (disposition === 'new-window' && (web || /^about:blank/.test(url) || !url)) return { action: 'allow', overrideBrowserWindowOptions: { icon: ICON, parent: win, autoHideMenuBar: true, frame: true, titleBarStyle: 'default', fullscreen: false, webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true, spellcheck: false, webviewTag: false } } };
     if (web) send('open', { url, wc: wc.id }); else outside(url);
     return { action: 'deny' };
   });
@@ -227,13 +230,14 @@ function menu() {
 }
 function createWindow() {
   win = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 640, minHeight: 480, title: 'Ground', backgroundColor: '#F3EADC', autoHideMenuBar: true,
+    width: 1440, height: 900, minWidth: 640, minHeight: 480, title: 'Ground', icon: ICON, backgroundColor: '#F3EADC', autoHideMenuBar: true,
     titleBarStyle: 'hidden', trafficLightPosition: { x: 22, y: 20 }, titleBarOverlay: process.platform === 'darwin' ? undefined : { color: '#F3EADC', symbolColor: '#2B1C16', height: 40 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, webviewTag: true, spellcheck: false },
   });
   win.setMenuBarVisibility(false); win.loadURL(HOME); win.on('closed', () => { win = null; vault.lock(); });
 }
 app.whenReady().then(() => {
+  app.dock?.setIcon(path.join(__dirname, 'icon-mac.png'));
   const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; base-uri 'none'; form-action 'none'";
   protocol.handle('ground', async req => {
     const u = new URL(req.url), p = path.normalize(path.join(UI, decodeURIComponent(u.pathname)));
