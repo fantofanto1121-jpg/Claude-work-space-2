@@ -9,6 +9,6 @@ if ! command -v node >/dev/null; then
 fi
 if [ ! -f node_modules/electron/path.txt ]; then
   echo "初回の準備をしています。数分かかります。"
-  (npm install && node node_modules/electron/install.js) || { read -r -p "準備に失敗しました。Enterで閉じます"; exit 1; }
+  (npm install && echo "ブラウザ本体（約120MB）を取得しています。表示は止まりますが、このままお待ちください。" && node node_modules/electron/install.js && echo "準備ができました。起動します。") || { read -r -p "準備に失敗しました。Enterで閉じます"; exit 1; }
 fi
 npm start
