@@ -16,6 +16,14 @@ test('同期: 新しい操作が勝ち、削除も伝わる', () => {
   const r = merge({ marks: [{ url: 'https://a.test', title: 'A', t: 10 }, { url: 'https://b.test', title: 'B', t: 10 }], dead: {}, prefs: { t: 5, look: 'x' } }, [{ marks: [{ url: 'https://c.test', title: 'C', t: 30 }, { url: 'javascript:alert(1)', t: 99 }], dead: { 'https://a.test': 20 }, prefs: { t: 9, look: 'y' } }], 100);
   assert.deepEqual(r.marks.map(m => m.title), ['C', 'B']); assert.equal(r.dead['https://a.test'], 20); assert.equal(r.prefs.look, 'y');
 });
+test('同期: フォルダーも運び、無い端末には足さない', () => {
+  const r = merge({ marks: [{ url: 'https://a.test', title: 'A', t: 10, f: '旅' }], dead: {} }, [{ marks: [{ url: 'https://a.test', title: 'A', t: 20, f: '仕事' }, { url: 'https://b.test', title: 'B', t: 5, f: 7 }] }], 100);
+  assert.deepEqual(r.marks, [{ url: 'https://a.test', title: 'A', t: 20, f: '仕事' }, { url: 'https://b.test', title: 'B', t: 5 }]);
+});
+test('近道キー: 重なりがなく、すべて操作につながる', () => {
+  const l = require('../ui/js/keys').flatMap(x => x[1]), src = fs.readFileSync(path.join(__dirname, '../ui/js/app.js'), 'utf8'); assert.equal(new Set(l.map(x => x[1])).size, l.length);
+  for (const [n, , c] of l) assert(src.includes(`case '${c}'`), n);
+});
 async function pair(mode, target, get) {
   const make = () => { let c = null; return sync.create({ load: () => c, save: x => { c = x; }, get, isLocal: h => h === '127.0.0.1' }); }, a = make(), b = make(), z = make();
   const code = await a.start({ mode, target, name: 'A' }); await a.run({ marks: [{ url: 'https://himitsu.test' }] });

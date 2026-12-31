@@ -16,7 +16,8 @@
   <main id="stage"><section id="home"></section><section id="views" aria-label="ページ"></section></main>
 </div>
 <div id="ask" role="alertdialog" aria-label="許可の確認" hidden></div>
-<div id="find" hidden><input id="find-q" aria-label="ページ内を検索" placeholder="ページ内を検索"><button data-do="findnext">次へ</button><button data-do="findclose">閉じる</button></div>
+<div id="find" hidden><input id="find-q" aria-label="ページ内を検索" placeholder="ページ内を検索"><span id="find-n" role="status"></span><button data-do="findprev" class="ib" aria-label="前の一致" title="前の一致"></button><button data-do="findnext" class="ib" aria-label="次の一致" title="次の一致"></button><button data-do="findclose" class="ib" aria-label="閉じる" title="閉じる"></button></div>
+<div id="edge" aria-hidden="true"></div>
 <div id="pop" hidden></div>
 <div id="veil" hidden></div>
 <div id="sheet" role="dialog" aria-modal="true" aria-label="手元" hidden></div>
@@ -28,6 +29,7 @@
 <div id="toast" role="status"></div>
 <script src="vendor/argon2.umd.min.js"></script>
 <script src="js/icons.js"></script>
+<script src="js/keys.js"></script>
 <script src="js/scenes.js"></script>
 <script src="js/vault-core.js"></script>
 <script src="js/sync-merge.js"></script>
