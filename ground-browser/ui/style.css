@@ -316,8 +316,8 @@ select.no{border-color:var(--mark)!important;color:var(--mark)!important;font-we
 .phone[data-look=contour]{--t1:#A84E2C;--t2:#C48A34;--t3:#FFFAEE;--t4:#33463C}
 
 /* ロゴの色 */
-.logo{border-radius:50%}.logo .sky{fill:var(--g0)}.logo .halo{fill:var(--g1);opacity:.32}.logo .sun{fill:var(--g2)}.logo .lit{fill:#fff;opacity:.13}.logo .l1{fill:var(--g3)}.logo .l2{fill:var(--g4)}.logo .l3{fill:var(--g5)}.logo .l4{fill:var(--g6)}
-.logo .sh{fill:var(--g6);opacity:.2}.logo .lt{fill:none;stroke:#FFF3DC;stroke-width:1;opacity:.4}.logo .ln{fill:none;stroke:var(--g6);stroke-width:.8;opacity:.26}.brand .logo :is(.ln,.lt),.head .logo :is(.ln,.lt){display:none}
+.logo{border-radius:50%}.logo .sky{fill:var(--g0)}.logo .halo{fill:var(--g1);opacity:.32}.logo .orb{fill:var(--g2)}.logo .lit{fill:#fff;opacity:.13}.logo .l1{fill:var(--g3)}.logo .l2{fill:var(--g4)}.logo .l3{fill:var(--g5)}.logo .l4{fill:var(--g6)}
+.logo .sh{fill:var(--g6);opacity:.2}.logo .edge{fill:none;stroke:#FFF3DC;stroke-width:1;opacity:.4}.logo .ln{fill:none;stroke:var(--g6);stroke-width:.8;opacity:.26}.brand .logo :is(.ln,.edge),.head .logo :is(.ln,.edge){display:none}
 [data-look=strata]{--g0:#FBE9CB;--g1:#F3C68F;--g2:#C05B33;--g3:#DDBB85;--g4:#C8923A;--g5:#A9482A;--g6:#4A2B20}
 [data-look=dusk]{--g0:#40507C;--g1:#E9A183;--g2:#FFE3B0;--g3:#C48C93;--g4:#8A668A;--g5:#5B4970;--g6:#2A2440}
 [data-look=contour]{--g0:#2E4A3E;--g1:#8E9A6A;--g2:#E9C98A;--g3:#8FA083;--g4:#5F7F69;--g5:#3B5A4B;--g6:#14231D}
