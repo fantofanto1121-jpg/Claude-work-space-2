@@ -4,6 +4,7 @@ const { ipcRenderer, webFrame } = require('electron');
 if (/^https?:$/.test(location.protocol)) {
   const r = ipcRenderer.sendSync('ground-page', 'start');
   if (r) {
+    if (r.mask) webFrame.executeJavaScript(r.mask).catch(() => {});
     // 1本ずつ閉じた範囲で動かす。同じ名前の部品を持つ別の版が混ざるため、そのまま流すと上書きし合ってページごと止まる（YouTubeで発生）
     for (const s of r.scripts) webFrame.executeJavaScript(`(() => {${s}\n})();0`).catch(() => {});
     const seen = new Set(); let t;

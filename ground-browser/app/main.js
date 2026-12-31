@@ -2,7 +2,7 @@ const { app, BrowserWindow, Menu, ipcMain, protocol, session, net, safeStorage, 
 const path = require('node:path'), fs = require('node:fs'), { pathToFileURL } = require('node:url'), { randomUUID } = require('node:crypto');
 const { getDomain } = require('tldts'), { argon2id } = require('hash-wasm');
 const { Request } = require('@ghostery/adblocker'), os = require('node:os');
-const readPage = require('../ui/js/read-page'), trackers = require('./trackers'), { Vault, originOf } = require('../ui/js/vault-core');
+const { Privacy, kindsOf, hostOf, MASK } = require('./privacy'), readPage = require('../ui/js/read-page'), trackers = require('./trackers'), { Vault, originOf } = require('../ui/js/vault-core');
 const lists = require('./lists'), exts = require('./extensions'), sync = require('./sync'), updater = require('./updater'), ownNet = require('./net');
 
 const UI = path.join(__dirname, '../ui'), HOME = 'ground://ui/index.html';
@@ -37,6 +37,7 @@ const pageOf = e => { const w = e.sender, f = e.senderFrame; return (w.getType()
 ipcMain.on('ground-page', e => {
   let out = null; const url = pageOf(e); // returnValue は代入した時点で返るので、最後に一度だけ入れる
   if (url) try { const r = cosmetic(url, { getBaseRules: true, getInjectionRules: true, getExtendedRules: false, getRulesFromHostname: true, getRulesFromDOM: false }); if (r.active !== false) { if (r.styles) e.sender.insertCSS(r.styles, { cssOrigin: 'user' }).catch(() => {}); out = { scripts: r.scripts }; } } catch (x) { console.error(x); }
+  const f = e.senderFrame, w = e.sender; if (f && f === w.mainFrame && /^https?:/.test(f.url) && privacy.decide(w.session === session.fromPartition('private') ? 'private' : '', hostOf(f.url), 'device') === 'deny') (out ||= { scripts: [] }).mask = MASK;
   e.returnValue = out;
 });
 ipcMain.on('ground-page-dom', (e, x) => {
@@ -46,7 +47,7 @@ ipcMain.on('ground-page-dom', (e, x) => {
 });
 
 /* ---------- 閲覧用セッション（スペースごとに分離） ---------- */
-const ready = new Set(), top = new Map(), grants = new Map(), asks = new Map();
+const ready = new Set(), top = new Map(), asks = new Map(), privacy = new Privacy();
 function setupSession(part) {
   if (ready.has(part)) return; ready.add(part);
   const s = session.fromPartition(part);
@@ -74,19 +75,25 @@ function setupSession(part) {
     done(hit?.redirect ? { redirectURL: stub(hit.redirect) } : { cancel: true });
   });
   // 第三者Cookieは送らず、受け取らない
-  const third = d => { if (!cfg.block || d.resourceType === 'mainFrame') return false; const page = top.get(d.webContentsId); return page && !cfg.relaxed.includes(new URL(page).hostname) && siteOf(page) !== siteOf(d.url); };
-  s.webRequest.onBeforeSendHeaders((d, done) => { const h = d.requestHeaders; h.DNT = '1'; h['Sec-GPC'] = '1'; if (third(d)) for (const k in h) if (/^cookie$/i.test(k)) delete h[k]; done({ requestHeaders: h }); });
+  const third = d => { if (d.resourceType === 'mainFrame') return false; const page = top.get(d.webContentsId); if (!page || siteOf(page) === siteOf(d.url)) return false; const own = privacy.own(hostOf(page), 'cookie3'); return own ? own === 'deny' : cfg.block && !cfg.relaxed.includes(new URL(page).hostname) && privacy.decide(part, hostOf(page), 'cookie3') === 'deny'; };
+  const hides = (url, kind) => /^https?:/.test(url || '') && privacy.decide(part, hostOf(url), kind) === 'deny';
+  s.webRequest.onBeforeSendHeaders((d, done) => { const h = d.requestHeaders; h.DNT = '1'; h['Sec-GPC'] = '1'; if (third(d)) for (const k in h) if (/^cookie$/i.test(k)) delete h[k];
+    for (const k in h) if (/^referer$/i.test(k) && siteOf(h[k]) !== siteOf(d.url) && hides(h[k], 'referrer')) delete h[k]; // 来た元のアドレス
+    const page = d.resourceType === 'mainFrame' ? d.url : top.get(d.webContentsId); if (hides(page, 'device')) for (const k in h) if (/^accept-language$/i.test(k)) h[k] = h[k].split(/[,;]/)[0];
+    done({ requestHeaders: h }); });
   s.webRequest.onHeadersReceived((d, done) => { const h = d.responseHeaders; if (third(d)) for (const k in h) if (/^set-cookie$/i.test(k)) delete h[k];
     if (d.resourceType === 'mainFrame' && guarded(d.url)) { const csp = lists.engine?.getCSPDirectives(ask(d, d.url)); if (csp) h['Content-Security-Policy'] = [...(h['Content-Security-Policy'] || h['content-security-policy'] || []), csp]; }
+    if (/^(main|sub)Frame$/.test(d.resourceType) && hides(d.url, 'referrer')) { for (const k in h) if (/^referrer-policy$/i.test(k)) delete h[k]; h['Referrer-Policy'] = ['same-origin']; } // ページの中から読める値も空にする
     done({ responseHeaders: h }); });
-  const SAFE = ['fullscreen', 'clipboard-sanitized-write', 'pointerLock'], ASK = ['media', 'geolocation', 'notifications', 'clipboard-read', 'midi'];
+  const SAFE = ['fullscreen', 'clipboard-sanitized-write', 'pointerLock'];
   s.setPermissionRequestHandler((wc, perm, done, det) => {
-    if (SAFE.includes(perm)) return done(true); if (!ASK.includes(perm)) return done(false);
-    let origin; try { origin = new URL(det.requestingUrl).origin; } catch { return done(false); }
-    const k = `${part}|${origin}|${perm}`; if (grants.has(k)) return done(grants.get(k));
-    const id = randomUUID(); asks.set(id, ok => { grants.set(k, ok); done(ok); }); send('permission', { id, wc: wc.id, origin, perm });
+    if (SAFE.includes(perm)) return done(true); const kinds = kindsOf(perm, det.mediaTypes); if (!kinds) return done(false);
+    const host = hostOf(det.requestingUrl); if (!/^https?:/.test(det.requestingUrl)) return done(false);
+    const say = kinds.map(k => privacy.decide(part, host, k)), end = (ok, how) => { done(ok); send('asked', { host, kinds, ok, how, private: part === 'private' }); };
+    if (say.includes('deny')) return end(false, 'auto'); if (say.every(x => x === 'allow')) return end(true, 'auto');
+    const id = randomUUID(); asks.set(id, { host, kinds, part, end }); send('permission', { id, wc: wc.id, host, kinds, page: hostOf(wc.getURL()), private: part === 'private' });
   });
-  s.setPermissionCheckHandler((_w, perm, origin) => { if (SAFE.includes(perm)) return true; let o = origin; try { o = new URL(origin).origin; } catch {} return grants.get(`${part}|${o}|${perm}`) === true; });
+  s.setPermissionCheckHandler((_w, perm, origin, det) => { if (SAFE.includes(perm)) return true; const kinds = kindsOf(perm, det?.mediaType === 'audio' || det?.mediaType === 'video' ? [det.mediaType] : null), host = hostOf(origin); return !!kinds && kinds.every(k => privacy.decide(part, host, k) === 'allow'); });
   s.on('will-download', (_e, item) => {
     const id = randomUUID(); let last = 0; const up = state => tell(id, { item, name: path.basename(item.getSavePath() || item.getFilename()), path: item.getSavePath(), state, got: item.getReceivedBytes(), total: item.getTotalBytes() });
     item.on('updated', (_v, state) => { if (item.getSavePath() && Date.now() - last > 400) { last = Date.now(); up(state); } }); item.once('done', (_v, state) => { up(state); saves.get(id).item = null; });
@@ -148,9 +155,17 @@ const api = {
   config(c) {
     cfg = { ...cfg, ...c };
     app.configureHostResolver(DOH[cfg.doh] ? { secureDnsMode: 'secure', secureDnsServers: [DOH[cfg.doh]] } : { secureDnsMode: 'off' });
+    if (c.privacy) { privacy.set(c.privacy); for (const w of webContents.getAllWebContents()) if (w.getType() === 'webview' || popupWc.has(w.id)) placeAt(w); }
     startUpdates(); return { trackers: trackers.size, osKey: osKey(), lists: listState(), update: updater.state, device: os.hostname().replace(/\.local$/, '') };
   },
-  answer(id, ok) { asks.get(id)?.(ok === true); asks.delete(id); },
+  // how: once はGroundを閉じるまで。いつも許す、断るの記憶は画面側の設定が持つ
+  answer(id, ok, how) { const a = asks.get(id); if (!a) return; asks.delete(id); if (ok === true) privacy.allowOnce(a.part, a.host, a.kinds); a.end(ok === true, how === 'once' ? 'once' : 'always'); },
+  'perm.forget': (host, kind) => privacy.forget(String(host), kind && String(kind)),
+  // タブを閉じたら忘れるサイトのデータを消す。ほかのタブで開いている間は残す
+  async 'site.sweep'(part, url, open) {
+    if (!/^persist:space-[\w-]+$/.test(part) || !/^https?:/.test(url) || privacy.decide(part, hostOf(url), 'keep') !== 'deny') return false;
+    const site = siteOf(url); if ((Array.isArray(open) ? open : []).some(u => siteOf(u) === site)) return false; await forgetSite(session.fromPartition(part), new URL(url)); return true;
+  },
   overlay(color, symbolColor) { if (process.platform !== 'darwin') try { win.setTitleBarOverlay({ color, symbolColor, height: 40 }); } catch {} },
   'lists.refresh': async () => { await lists.refresh(true); return listState(); },
   'update.check': () => updater.check(cfg.update === 'install' ? 'install' : 'look'),
@@ -177,6 +192,22 @@ const api = {
     return w.mainFrame ? w.executeJavaScriptInIsolatedWorld(991, [{ code }]) : false;
   },
 };
+/* ---------- 教える情報 ---------- */
+async function forgetSite(s, u) {
+  const site = getDomain(u.hostname) || u.hostname, own = (await s.cookies.get({})).filter(c => { const d = c.domain.replace(/^\./, ''); return d === site || d.endsWith('.' + site); });
+  for (const c of own) await s.cookies.remove(`http${c.secure ? 's' : ''}://${c.domain.replace(/^\./, '')}${c.path}`, c.name);
+  await s.clearStorageData({ origin: u.origin }); await s.cookies.flushStore(); return own.length;
+}
+// 自分で決めた場所を、端末の位置の代わりに渡す。許可したサイトにだけ届く
+const placed = new Set();
+function placeAt(w) {
+  if (w.isDestroyed()) return; const p = privacy.place, d = w.debugger;
+  try {
+    if (p) { if (!d.isAttached()) d.attach('1.3'); if (!placed.has(w.id)) { placed.add(w.id); w.once('destroyed', () => placed.delete(w.id)); d.once('detach', () => { placed.delete(w.id); }); } d.sendCommand('Emulation.setGeolocationOverride', { latitude: p.lat, longitude: p.lon, accuracy: 100 }).catch(e => console.error('place', e.message)); }
+    else if (placed.delete(w.id) && d.isAttached()) d.sendCommand('Emulation.clearGeolocationOverride').catch(() => {}).finally(() => { try { d.detach(); } catch {} });
+  } catch (e) { console.error('place', e.message); }
+}
+
 /* ---------- ページの道具 ---------- */
 // 保存したものと、この起動中のダウンロード。場所は画面に渡さず、ここで持つ
 const saves = new Map(), RUNS = /\.(exe|msi|msix|appx|bat|cmd|com|scr|pif|ps1|vbs|vbe|js|jse|wsf|hta|lnk|url|reg|jar|cpl|app|command|pkg|dmg|sh|run|desktop|appimage|deb|rpm)$/i;
@@ -199,10 +230,8 @@ Object.assign(api, {
   'page.pip': wc => inPage(need(wc), `(async () => { if (document.pictureInPictureElement) { await document.exitPictureInPicture(); return 'off'; } const v = [...document.querySelectorAll('video')].filter(v => v.videoWidth).sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0]; if (!v) return 'none'; v.disablePictureInPicture = false; await v.requestPictureInPicture(); return 'on'; })()`, true),
   // 開いているサイトのCookieと保存データだけを消す
   async 'page.forget'(wc) {
-    const w = need(wc), u = new URL(w.getURL()), s = w.session, site = getDomain(u.hostname) || u.hostname; if (!/^https?:$/.test(u.protocol)) throw new Error('nopage');
-    const own = (await s.cookies.get({})).filter(c => { const d = c.domain.replace(/^\./, ''); return d === site || d.endsWith('.' + site); });
-    for (const c of own) await s.cookies.remove(`http${c.secure ? 's' : ''}://${c.domain.replace(/^\./, '')}${c.path}`, c.name);
-    await s.clearStorageData({ origin: u.origin }); await s.cookies.flushStore(); w.reload(); return own.length;
+    const w = need(wc), u = new URL(w.getURL()); if (!/^https?:$/.test(u.protocol)) throw new Error('nopage');
+    const n = await forgetSite(w.session, u); w.reload(); return n;
   },
   async 'dl.act'(id, what) {
     const s = saves.get(id); if (!s) return false;
@@ -262,7 +291,7 @@ app.on('web-contents-created', (_e, wc) => {
   });
   if (wc.getType() === 'webview') {
     wc.setWebRTCIPHandlingPolicy('default_public_interface_only'); // ローカルIPを漏らさない
-    openers(wc);
+    openers(wc); wc.on('did-start-navigation', e => { if (e.isMainFrame && !e.isSameDocument && privacy.place && !placed.has(wc.id)) placeAt(wc); }); if (privacy.place) placeAt(wc);
     wc.on('input-event', (_v, i) => { if (i.type === 'mouseDown') send('touch', { wc: wc.id }); }); // 2画面で、触ったほうを操作先にする
     wc.on('context-menu', (_v, p) => Menu.buildFromTemplate([
       ...(/^https?:/.test(p.linkURL) ? [{ label: 'リンクを新しいタブで開く', click: () => send('open', { url: p.linkURL, wc: wc.id, back: true }) }, { label: 'リンクを横に並べて開く', click: () => send('open', { url: p.linkURL, wc: wc.id, side: true }) }, { label: 'リンクのアドレスをコピー', click: () => clipboard.writeText(p.linkURL) }, { type: 'separator' }] : []),
@@ -281,7 +310,7 @@ function menu() {
     { label: 'タブ', submenu: [c('新しいタブ', 'CmdOrCtrl+T', 'new'), c('タブを閉じる', 'CmdOrCtrl+W', 'close'), c('閉じたタブを開く', 'CmdOrCtrl+Shift+T', 'reopen'), c('次のタブ', 'Ctrl+Tab', 'next'), c('前のタブ', 'Ctrl+Shift+Tab', 'prev')] },
     { label: '編集', submenu: [{ label: '元に戻す', role: 'undo' }, { label: 'やり直す', role: 'redo' }, { label: '切り取り', role: 'cut' }, { label: 'コピー', role: 'copy' }, { label: '貼り付け', role: 'paste' }, { label: 'すべて選択', role: 'selectAll' }, c('ページ内を検索', 'CmdOrCtrl+F', 'find')] },
     { label: '表示', submenu: [c('コマンドバー', 'CmdOrCtrl+K', 'palette'), c('アドレス欄', 'CmdOrCtrl+L', 'address'), c('再読み込み', 'CmdOrCtrl+R', 'reload'), c('戻る', 'Alt+Left', 'back'), c('進む', 'Alt+Right', 'forward'), c('拡大', 'CmdOrCtrl+Plus', 'zoomin'), c('縮小', 'CmdOrCtrl+-', 'zoomout'), c('等倍', 'CmdOrCtrl+0', 'zoom0'), c('読みやすい表示', 'F9', 'reader'), c('横に並べる', 'CmdOrCtrl+Shift+E', 'split'), c('暗い表示', 'CmdOrCtrl+Shift+D', 'dark'), c('いま見えている画面を撮る', 'CmdOrCtrl+Shift+S', 'shot'), c('開発者ツール', 'F12', 'devtools')] },
-    { label: '手元', submenu: [c('ブックマークに追加', 'CmdOrCtrl+D', 'star'), c('履歴', 'CmdOrCtrl+H', 'history'), c('メモ', 'CmdOrCtrl+Shift+M', 'notes'), c('ダウンロード', 'CmdOrCtrl+J', 'downloads'), c('金庫', 'CmdOrCtrl+Shift+L', 'vault'), c('設定', 'CmdOrCtrl+,', 'settings')] },
+    { label: '手元', submenu: [c('ブックマークに追加', 'CmdOrCtrl+D', 'star'), c('履歴', 'CmdOrCtrl+H', 'history'), c('メモ', 'CmdOrCtrl+Shift+M', 'notes'), c('ダウンロード', 'CmdOrCtrl+J', 'downloads'), c('金庫', 'CmdOrCtrl+Shift+L', 'vault'), c('教える情報', 'CmdOrCtrl+Shift+I', 'privacy'), c('設定', 'CmdOrCtrl+,', 'settings')] },
     ...[1, 2, 3].map(n => ({ ...c('', 'CmdOrCtrl+' + n, 'space' + n), visible: false })),
   ]));
 }

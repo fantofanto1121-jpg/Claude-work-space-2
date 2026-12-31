@@ -246,3 +246,10 @@ body.full #tabs,body.full #bar{display:none}body.full #views{inset:0;border-radi
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}.cards button{display:flex;flex-direction:column;gap:4px;min-height:132px;padding:15px 16px;border-radius:14px;background:var(--ph);text-align:left;font-size:13px;overflow:hidden}.cards button:hover{box-shadow:inset 0 0 0 1px var(--mark)}.cards b{font-size:14px;line-height:1.5}.cards span{color:var(--psub);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.cards small{margin-top:auto;color:var(--psub);font-size:12px}
 .prog{display:block;height:4px;border-radius:2px;background:var(--pl);margin-top:7px;overflow:hidden}.prog i{display:block;height:100%;background:var(--acc)}
 #views webview{background:#fff padding-box}
+/* 教える情報 */
+.perms{margin:8px 0}.perms>div{display:flex;align-items:center;gap:10px;min-height:42px;font-size:13px;border-bottom:1px solid var(--pl)}.perms .i{width:17px;height:17px;color:var(--psub)}.perms span{flex:1;min-width:0}
+.perms select{height:32px;width:152px;border-radius:8px;border:1px solid var(--pl);background:var(--ph);color:var(--pink);font-size:12px;padding:0 6px}
+select.no{border-color:var(--mark)!important;color:var(--mark)!important;font-weight:600}select.yes{border-color:currentColor!important;font-weight:600}select option{background:var(--p);color:var(--pink);font-weight:400}
+.row .res{flex:none;font-weight:600;color:var(--pink)}.row .res.no{color:var(--mark)}.row>.i{color:var(--mark)}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}#ask small{display:block;color:var(--psub);font-size:12px}
+@media(max-width:560px){#ask{left:16px;right:16px;flex-wrap:wrap}#ask>div{flex:1 0 100%}#ask .btn{flex:1;padding:0 10px}.set .row{flex-wrap:wrap}}

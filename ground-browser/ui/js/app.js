@@ -15,12 +15,13 @@ const TILES = [['mail', 'メール', 'https://mail.google.com/', 'https://mail.e
 const SPACES = [['work', '仕事'], ['school', '学校'], ['hobby', '趣味'], ['private', '記録しない']];
 const newTab = (space, url = '', title = '') => ({ id: uid(), space, url, title, c: COLORS[Math.floor(Math.random() * COLORS.length)], used: Date.now(), sleep: false, hist: url ? [url] : [], at: 0 });
 function fresh() {
-  const s = { v: 1, look: 'strata', pos: 'auto', wide: false, space: 'work', tabs: [], active: {}, marks: [], history: [], counts: {}, relaxed: [], httpOk: [], notes: [], dark: [], readSize: 19, tiles: TILES.map(t => [t[0], t[1], DEMO ? t[3] : t[2]]), set: { engine: 'duckduckgo', block: true, sleepMin: 30, memMB: 2048, doh: 'os', autolock: 5, danger: true, update: 'install', syncPw: true }, dead: {}, prefsT: 0, dangerOk: [] };
+  const s = { v: 1, look: 'strata', pos: 'auto', wide: false, space: 'work', tabs: [], active: {}, marks: [], history: [], counts: {}, relaxed: [], httpOk: [], notes: [], dark: [], readSize: 19, permAll: {}, perm: {}, place: null, asked: [], tiles: TILES.map(t => [t[0], t[1], DEMO ? t[3] : t[2]]), set: { engine: 'duckduckgo', block: true, sleepMin: 30, memMB: 2048, doh: 'os', autolock: 5, danger: true, update: 'install', syncPw: true }, dead: {}, prefsT: 0, dangerOk: [] };
   const t = newTab('work'); t.c = COLORS[0]; s.tabs.push(t); s.active.work = t.id;
   if (DEMO) {
     [['https://library.example/', '海辺の町の図書館', 1], ['https://memo.example/', '研究メモ', 2], ['https://route.example/', '駅から会場まで', 3]].forEach(([u, n, c]) => { const x = newTab('work', u, n); x.c = COLORS[c]; s.tabs.push(x); });
     [142, 231, 176, 98, 254, 209, 174].forEach((n, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); s.counts[day(d)] = n; });
     s.marks = [{ url: 'https://library.example/', title: '海辺の町の図書館' }];
+    s.perm = { 'route.example': { geolocation: 'allow' }, 'library.example': { notifications: 'deny', referrer: 'deny' } }; s.asked = [['route.example', ['geolocation'], true, 'always', 26], ['library.example', ['notifications'], false, 'always', 95]].map(([host, kinds, ok, how, m]) => ({ host, kinds, ok, how, t: Date.now() - m * 6e4 }));
     s.history = [['https://route.example/', '駅から会場まで', 26], ['https://memo.example/', '研究メモ', 58], ['https://library.example/', '海辺の町の図書館', 95]].map(([url, title, m]) => ({ url, title, t: Date.now() - m * 6e4 }));
   }
   return s;
@@ -33,13 +34,13 @@ let saving; const save = () => { clearTimeout(saving); saving = setTimeout(saveN
 const saveNow = () => { const o = { ...S, tabs: S.tabs.filter(t => t.space !== 'private').map(({ id, space, url, title, c, used, hist, at, pin, mute }) => ({ id, space, url, title, c, used, pin, mute, hist: DEMO ? hist : [], at })), space: S.space === 'private' ? 'work' : S.space }; try { localStorage.setItem(KEY, JSON.stringify(o)); } catch {} };
 addEventListener('pagehide', saveNow);
 
-const live = { log: DEMO ? SAMPLE.blocked.map(([h, cat], i) => ({ host: h, cat, site: 'library.example', n: [41, 33, 27, 12, 9, 6][i] })) : [], own: new Map(), mem: 0, trackers: 0, osKey: true, lists: null, update: null, sync: null, peers: [], exts: [], device: '', ok: [], closed: [], per: new Map(), dl: [], pair: null };
+const live = { log: DEMO ? SAMPLE.blocked.map(([h, cat], i) => ({ host: h, cat, site: 'library.example', n: [41, 33, 27, 12, 9, 6][i] })) : [], own: new Map(), mem: 0, trackers: 0, osKey: true, lists: null, update: null, sync: null, peers: [], exts: [], device: '', ok: [], closed: [], per: new Map(), dl: [], pair: null, asks: [] };
 const cur = () => S.tabs.find(t => t.id === S.active[S.space]);
 const inSpace = () => S.tabs.filter(t => t.space === S.space);
 const view = t => t && document.getElementById('v-' + t.id);
 const week = () => { let n = 0; for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); n += S.counts[day(d)] || 0; } return n; };
 const toast = m => { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); };
-const syncHost = () => host?.call('config', { block: S.set.block, relaxed: S.relaxed, httpOk: S.httpOk, doh: S.set.doh, autolock: +S.set.autolock, danger: S.set.danger, dangerOk: [...S.dangerOk, ...live.ok], update: S.set.update, syncPw: S.set.syncPw });
+const syncHost = () => host?.call('config', { block: S.set.block, relaxed: S.relaxed, httpOk: S.httpOk, doh: S.set.doh, autolock: +S.set.autolock, danger: S.set.danger, dangerOk: [...S.dangerOk, ...live.ok], update: S.set.update, syncPw: S.set.syncPw, privacy: { all: S.permAll, site: S.perm, place: S.place } });
 
 /* ===== 金庫への窓口 ===== */
 const vault = host ? new Proxy({}, { get: (_, k) => (...a) => host.call('vault.' + k, ...a) }) : (() => {
@@ -89,7 +90,7 @@ function mount(t, load) {
   on('did-stop-loading', () => { t.loading = false; renderTabs(); renderBar(); });
   on('page-title-updated', e => { t.title = e.title; if (S.history[0]?.url === t.url) S.history[0].title = e.title; renderTabs(); save(); });
   on('did-start-navigation', e => { if (e.isMainFrame && !e.isInPlace) { live.per.set(t.id, 0); closeReader(t); t.error = null; if (t.danger && t.danger.url !== e.url) t.danger = null; document.getElementById('e-' + t.id)?.remove(); } });
-  on('did-navigate', e => { if (!/^https?:/.test(e.url)) return; t.url = e.url; t.title = v.getTitle() || hostOf(e.url); record(t); render(); });
+  on('did-navigate', e => { if (!/^https?:/.test(e.url)) return; const was = t.seen; t.seen = t.url = e.url; if (was && hostOf(was) !== hostOf(e.url)) sweep(t.space, was); t.title = v.getTitle() || hostOf(e.url); record(t); render(); });
   on('did-navigate-in-page', e => { if (e.isMainFrame && /^https?:/.test(e.url)) { if (e.url.split('#')[0] !== t.url.split('#')[0]) closeReader(t); t.url = e.url; renderBar(); save(); } });
   on('did-fail-load', e => { if (!e.isMainFrame || e.errorCode === -3) return; t.error = { code: e.errorDescription, url: e.validatedURL || t.url }; fail(t); render(); });
   on('render-process-gone', () => { t.error = { code: '表示の処理が止まりました', url: t.url }; fail(t); render(); });
@@ -111,7 +112,7 @@ function select(id) { const t = S.tabs.find(x => x.id === id); if (!t) return; S
 function closeTab(id = cur()?.id) {
   const t = S.tabs.find(x => x.id === id); if (!t) return; if (t.pin) { toast('固定したタブです。右クリックから固定を外すと閉じられます'); return; } closeReader(t); if (live.pair?.includes(id)) live.pair = null; const l = S.tabs.filter(x => x.space === t.space), i = l.indexOf(t);
   if (t.url && t.space !== 'private') live.closed.push({ url: t.url, space: t.space });
-  S.tabs.splice(S.tabs.indexOf(t), 1); view(t)?.remove(); document.getElementById('e-' + id)?.remove();
+  S.tabs.splice(S.tabs.indexOf(t), 1); sweep(t.space, t.url); view(t)?.remove(); document.getElementById('e-' + id)?.remove();
   if (S.active[t.space] === id) { const n = l[i + 1] || l[i - 1]; if (n) { S.active[t.space] = n.id; n.used = Date.now(); n.sleep = false; mount(n); } else { const b = newTab(t.space); S.tabs.push(b); S.active[t.space] = b.id; } }
   if (t.space === 'private' && !S.tabs.some(x => x.space === 'private' && x.url)) host?.call('clear', 'private');
   render();
@@ -126,7 +127,7 @@ function history1(d) {
 const can = d => { const t = cur(); if (!t?.url) return false; if (DEMO) return d < 0 ? t.at > 0 : t.at < t.hist.length - 1; try { return d < 0 ? view(t).canGoBack() : view(t).canGoForward(); } catch { return false; } };
 
 /* ===== 検索、アドレス、コマンドの共通部品 ===== */
-const CMDS = [['plus', '新しいタブ', 'new', 'T'], ['close', 'このタブを閉じる', 'close', 'W'], ['reload', '再読み込み', 'reload', 'R'], ['moon', '使っていないタブを休止', 'sleepall'], ['shield', 'このサイトを修復、または保護を戻す', 'repair'], ['shield', '保護の記録', 'guard'], ['key', '金庫', 'vault'], ['lock', '金庫を施錠', 'vlock'], ['bookmark', 'ブックマーク', 'marks'], ['bookmark', 'このページをブックマーク', 'star', 'D'], ['clock', '履歴', 'history', 'H'], ['doc', '読みやすい表示', 'reader'], ['split', '横に並べる、または並べるのをやめる', 'split'], ['contrast', 'このサイトを暗く表示、または戻す', 'dark'], ['note', 'メモ', 'notes'], ['note', 'このページにメモを付ける', 'notenew:page'], ['down', 'ダウンロード', 'downloads'], ['camera', 'いま見えている画面を撮る', 'shot'], ['doc', 'ページをPDFに保存', 'pdf'], ['pip', '動画を小窓で見る', 'pip'], ['tack', 'このタブを固定、または外す', 'pin'], ['mute', 'このタブを消音、または戻す', 'mute'], ['puzzle', '拡張機能', 'exts'], ['sync', '端末間の同期', 'syncs'], ['sync', 'いますぐ同期', 'syncnow'], ['gear', '設定', 'settings', ','],
+const CMDS = [['plus', '新しいタブ', 'new', 'T'], ['close', 'このタブを閉じる', 'close', 'W'], ['reload', '再読み込み', 'reload', 'R'], ['moon', '使っていないタブを休止', 'sleepall'], ['shield', 'このサイトを修復、または保護を戻す', 'repair'], ['shield', '保護の記録', 'guard'], ['key', '金庫', 'vault'], ['lock', '金庫を施錠', 'vlock'], ['bookmark', 'ブックマーク', 'marks'], ['bookmark', 'このページをブックマーク', 'star', 'D'], ['clock', '履歴', 'history', 'H'], ['doc', '読みやすい表示', 'reader'], ['split', '横に並べる、または並べるのをやめる', 'split'], ['contrast', 'このサイトを暗く表示、または戻す', 'dark'], ['note', 'メモ', 'notes'], ['note', 'このページにメモを付ける', 'notenew:page'], ['down', 'ダウンロード', 'downloads'], ['camera', 'いま見えている画面を撮る', 'shot'], ['doc', 'ページをPDFに保存', 'pdf'], ['pip', '動画を小窓で見る', 'pip'], ['person', '教える情報（位置、カメラ、個人情報）', 'privacy'], ['tack', 'このタブを固定、または外す', 'pin'], ['mute', 'このタブを消音、または戻す', 'mute'], ['puzzle', '拡張機能', 'exts'], ['sync', '端末間の同期', 'syncs'], ['sync', 'いますぐ同期', 'syncnow'], ['gear', '設定', 'settings', ','],
   ...Object.entries(LOOKS).map(([k, [n]]) => ['layers', `景色: ${n}`, 'look:' + k]), ...SPACES.map(([k, n]) => ['window', `スペース: ${n}`, 'space:' + k]), ['window', 'タブを上に置く', 'pos:top'], ['window', 'タブを左に置く（縦タブ）', 'pos:left'], ['window', 'タブを下に置く', 'pos:bottom'], ['window', 'タブの位置を景色に合わせる', 'pos:auto']];
 function lookup(q, all) {
   const k = q.trim().toLowerCase(), hit = (...s) => s.some(x => String(x).toLowerCase().includes(k)), out = [];
@@ -204,6 +205,38 @@ function render() {
   save();
 }
 
+/* ===== 教える情報 ===== */
+const KINDS = {
+  geolocation: ['pin', '位置情報', 'いまいる場所'], camera: ['camera', 'カメラ', '映像'], mic: ['sound', 'マイク', '音声'], notifications: ['mail', '通知', 'サイトからのお知らせ'], clipboard: ['copy', 'クリップボード', '写した文字や画像の読み取り'], midi: ['tools', 'MIDI機器', 'つないだ楽器'],
+  referrer: ['back', '来た元のアドレス', '別のサイトへ移るとき、どのサイトから来たかを伝える'], device: ['window', '端末の特徴', 'CPU、メモリ、電池、画像処理装置、使う言語の一覧'], cookie3: ['layers', '第三者のCookie', 'ページに埋め込まれた別の会社が、あなたを見分ける印'], keep: ['clock', 'サイトが残すデータ', 'ログイン状態や設定。教えない場合は、そのサイトのタブを閉じると消す'],
+};
+const ASKS = ['geolocation', 'camera', 'mic', 'notifications', 'clipboard', 'midi'], DEFS = { geolocation: 'ask', camera: 'ask', mic: 'ask', notifications: 'ask', clipboard: 'ask', midi: 'ask', referrer: 'allow', device: 'allow', cookie3: 'deny', keep: 'allow' };
+const STRICT = { geolocation: 'deny', camera: 'deny', mic: 'deny', notifications: 'deny', clipboard: 'deny', midi: 'deny', referrer: 'deny', device: 'deny' };
+const PLACES = [['東京駅', 35.6812, 139.7671], ['札幌駅', 43.0687, 141.3508], ['仙台駅', 38.2601, 140.8824], ['名古屋駅', 35.1709, 136.8815], ['大阪駅', 34.7025, 135.4959], ['広島駅', 34.3976, 132.4757], ['博多駅', 33.5897, 130.4207], ['沖縄県庁', 26.2124, 127.6809]].map(([name, lat, lon]) => ({ name, lat, lon }));
+let placeOwn = false;
+const kindNames = l => l.map(k => KINDS[k][1]).join('と'), wordOf = (k, v) => k === 'keep' ? { allow: '残す', deny: '閉じたら消す' }[v] : ASKS.includes(k) && k !== 'geolocation' ? { ask: 'たずねる', allow: '許可する', deny: '断る' }[v] : { ask: 'たずねる', allow: '教える', deny: '教えない' }[v];
+const setPerm = (h, k, v) => { const o = Object.hasOwn(S.perm, h) ? S.perm[h] : {}; if (v === 'follow') delete o[k]; else o[k] = v; if (Object.keys(o).length) S.perm[h] = o; else delete S.perm[h]; };
+const allOf = k => S.permAll[k] || DEFS[k];
+const permSel = (h, k) => { const now = h ? (Object.hasOwn(S.perm, h) && S.perm[h][k]) || 'follow' : allOf(k), o = h ? [['follow', `全体: ${wordOf(k, allOf(k))}`], ['allow', wordOf(k, 'allow')], ['deny', wordOf(k, 'deny')]] : (ASKS.includes(k) ? ['ask', 'deny'] : ['allow', 'deny']).map(v => [v, wordOf(k, v)]); return `<select data-perm="${esc(h)}|${k}" aria-label="${KINDS[k][1]}" class="${now === 'deny' ? 'no' : now === 'allow' && h ? 'yes' : ''}">${o.map(([v, l]) => `<option value="${v}" ${v === now ? 'selected' : ''}>${l}</option>`).join('')}</select>`; };
+const sitePerm = h => `<h2 style="margin-top:16px">このサイトに教える情報</h2><div class="perms">${Object.keys(KINDS).map(k => `<div>${icon(KINDS[k][0])}<span>${KINDS[k][1]}</span>${permSel(h, k)}</div>`).join('')}</div><button class="mi" data-do="privacy">${icon('person')}全体の設定と記録を見る</button>`;
+const placeText = () => S.place ? S.place.name : '端末の位置';
+function privacyHtml() {
+  const row = k => `<div class="row">${icon(KINDS[k][0])}<div><b>${KINDS[k][1]}</b><small style="white-space:normal">${KINDS[k][2]}</small></div>${permSel('', k)}</div>`, sites = Object.keys(S.perm).sort(), strict = Object.entries(STRICT).every(([k, v]) => S.permAll[k] === v), plain = !Object.keys(S.permAll).length, i = PLACES.findIndex(p => p.name === S.place?.name);
+  return `<div class="set"><h2>教える情報</h2><p>サイトがあなたの情報に触れてよいかを決めます。ここは全体の決まりです。サイトごとの設定があれば、そちらを優先します。</p>${DEMO ? '<p>体験版では設定の画面だけを試せます。デスクトップ版で実際に働きます。</p>' : ''}
+  <div class="seg" role="group" aria-label="まとめて選ぶ" style="max-width:340px"><button data-do="pmode:plain" aria-pressed="${plain}">ふつう</button><button data-do="pmode:strict" aria-pressed="${strict}">きびしい</button></div>
+  <h3>サイトが求めてきたとき</h3>${ASKS.map(row).join('')}
+  <h3>教える位置</h3><div class="row">${icon('pin')}<div><b>${placeOwn ? '自分で入れる' : esc(placeText())}</b><small style="white-space:normal">${S.place && !placeOwn ? '許可したサイトにも本当の場所は伝わらず、この場所を教えます' : placeOwn ? '緯度と経度を入れてください' : '端末から位置を得られないことがあります。その場合は場所を選んでください'}</small></div><select data-place aria-label="教える位置"><option value="os" ${!S.place && !placeOwn ? 'selected' : ''}>端末の位置</option>${PLACES.map((p, n) => `<option value="${n}" ${n === i && !placeOwn ? 'selected' : ''}>${p.name}</option>`).join('')}<option value="own" ${placeOwn || (S.place && i < 0) ? 'selected' : ''}>自分で入れる</option></select></div>
+  ${placeOwn || (S.place && i < 0) ? `<form class="form" data-form="place" style="margin-top:12px"><div class="duo"><label for="pl-a">緯度<input class="in1" id="pl-a" inputmode="decimal" autocomplete="off" value="${i < 0 && S.place ? S.place.lat : ''}" placeholder="35.68"></label><label for="pl-o">経度<input class="in1" id="pl-o" inputmode="decimal" autocomplete="off" value="${i < 0 && S.place ? S.place.lon : ''}" placeholder="139.76"></label></div><div class="err" role="alert"></div><button class="btn">この場所にする</button></form>` : ''}
+  <h3>開くだけで伝わるもの</h3>${['referrer', 'device', 'cookie3', 'keep'].map(row).join('')}
+  <h3>サイトごとの設定</h3>${sites.length ? sites.map(h => `<div class="row"><div><b>${esc(h)}</b><small style="white-space:normal">${Object.entries(S.perm[h]).filter(([k]) => KINDS[k]).map(([k, v]) => `${KINDS[k][1]}: ${wordOf(k, v)}`).join('、')}</small></div><button class="btn q" data-do="pdel:${esc(h)}">全体に戻す</button></div>`).join('') : '<p>まだありません。ページを開いて、アドレス欄の盾のボタンから決められます。</p>'}
+  <h3>サイトが求めた記録</h3>${S.asked.length ? S.asked.slice(0, 40).map(x => `<div class="row"><div><b>${esc(x.host)}</b><small>${kindNames(x.kinds.filter(k => KINDS[k]))}　${when(x.t)}</small></div><small class="res ${x.ok ? '' : 'no'}">${x.ok ? '許可した' : '断った'}${x.how === 'auto' ? '（設定）' : x.how === 'once' ? '（今回だけ）' : ''}</small></div>`).join('') + '<div class="acts"><button class="btn q" data-do="pclear">記録を消す</button></div>' : '<p>まだありません。「記録しない」スペースの分は残しません。</p>'}</div>`;
+}
+function showAsk() {
+  const q = live.asks[0], el = $('#ask'); delete el.dataset.ref; if (!q) { el.hidden = true; return; }
+  el.innerHTML = `<div><b>${esc(q.host)}</b>${q.page && q.page !== q.host ? `<small>${esc(q.page)} に埋め込まれています</small>` : ''}<br>${kindNames(q.kinds)}の利用を求めています${q.kinds.includes('geolocation') && S.place ? `<small>教える位置: ${esc(placeText())}</small>` : ''}</div><button class="btn q" data-do="deny:${q.id}">断る</button><button class="btn q" data-do="once:${q.id}">今回だけ</button>${q.private ? '' : `<button class="btn" data-do="allow:${q.id}">いつも許可</button>`}`; el.hidden = false;
+}
+const sweep = (space, url) => { if (host && /^https?:/.test(url || '') && space !== 'private') host.call('site.sweep', 'persist:space-' + space, url, S.tabs.filter(t => t.space === space).map(t => t.url)).catch(() => {}); };
+
 /* ===== ページの道具 ===== */
 const pair = () => { const t = cur(); if (!live.pair?.includes(t?.id) || innerWidth <= 760) return null; const l = live.pair.map(i => S.tabs.find(x => x.id === i)); return l.every(x => x?.url && x.space === S.space) ? l : null; };
 function beside(b) { const a = cur(); if (!a?.url || !b?.url || a === b) return; if (innerWidth <= 760) { toast('窓の幅を広げると並べられます'); return; } live.pair = [a.id, b.id]; b.sleep = false; b.used = Date.now(); mount(b); render(); }
@@ -259,12 +292,12 @@ const looks = () => `<div class="looks">${Object.entries(LOOKS).map(([k, [n]]) =
 const mk = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 function menuPop(el) {
   const m = (i, l, d, k = '') => `<button class="mi" data-do="${d}">${icon(i)}${l}${k ? `<kbd>${k}</kbd>` : ''}</button>`;
-  pop(el, `<h2>景色</h2>${looks()}<h2>スペース</h2><div class="seg" style="margin-top:8px">${SPACES.map(([k, n]) => `<button data-do="space:${k}" aria-pressed="${k === S.space}">${n}</button>`).join('')}</div>${m('search', 'コマンドバー', 'palette', mk + 'K')}${m('shield', '保護の記録', 'guard')}${m('key', '金庫', 'vault')}${m('bookmark', 'ブックマーク', 'marks')}${m('clock', '履歴', 'history')}${m('note', 'メモ', 'notes')}${m('down', 'ダウンロード', 'downloads')}${m('puzzle', '拡張機能', 'exts')}${m('sync', '同期', 'syncs')}${m('gear', '設定', 'settings')}${live.exts.some(x => x.on && x.popup) && S.space !== 'private' ? `<h2 style="margin-top:10px">使える拡張機能</h2>${live.exts.filter(x => x.on && x.popup).map(x => m('open', esc(x.name), 'extopen:' + x.uid)).join('')}` : ''}`);
+  pop(el, `<h2>景色</h2>${looks()}<h2>スペース</h2><div class="seg" style="margin-top:8px">${SPACES.map(([k, n]) => `<button data-do="space:${k}" aria-pressed="${k === S.space}">${n}</button>`).join('')}</div>${m('search', 'コマンドバー', 'palette', mk + 'K')}${m('shield', '保護の記録', 'guard')}${m('person', '教える情報', 'privacy')}${m('key', '金庫', 'vault')}${m('bookmark', 'ブックマーク', 'marks')}${m('clock', '履歴', 'history')}${m('note', 'メモ', 'notes')}${m('down', 'ダウンロード', 'downloads')}${m('puzzle', '拡張機能', 'exts')}${m('sync', '同期', 'syncs')}${m('gear', '設定', 'settings')}${live.exts.some(x => x.on && x.popup) && S.space !== 'private' ? `<h2 style="margin-top:10px">使える拡張機能</h2>${live.exts.filter(x => x.on && x.popup).map(x => m('open', esc(x.name), 'extopen:' + x.uid)).join('')}` : ''}`);
 }
 function sitePop(el) {
   const h = hostOf(cur().url), rel = S.relaxed.includes(h), n = live.log.filter(x => x.site === h);
   pop(el, `<h2>${esc(h)}</h2>${!S.set.block ? '<p>保護は設定ですべて切られています。</p>' : rel ? '<p>このサイトだけ保護を弱めています。ほかのサイトには影響しません。</p>' : `<p>${n.length ? '止めた接続先' : 'このページで止めた接続はありません。'}</p>${n.slice(0, 5).map(x => `<div class="row" style="min-height:38px"><div><b>${esc(x.host)}</b></div><small>${x.cat}</small></div>`).join('')}`}
-  ${S.set.block ? `<button class="btn wideb ${rel ? '' : 'q'}" style="margin-top:14px" data-do="repair">${rel ? '保護を元に戻す' : 'このサイトを修復'}</button>${rel ? '' : '<p style="margin:10px 0 0">表示が崩れたときに押します。いつでも元に戻せます。</p>'}` : ''}<button class="mi" style="margin-top:8px" data-do="guard">${icon('shield')}保護の記録を見る</button>`);
+  ${S.set.block ? `<button class="btn wideb ${rel ? '' : 'q'}" style="margin-top:14px" data-do="repair">${rel ? '保護を元に戻す' : 'このサイトを修復'}</button>${rel ? '' : '<p style="margin:10px 0 0">表示が崩れたときに押します。いつでも元に戻せます。</p>'}` : ''}<button class="mi" style="margin-top:8px" data-do="guard">${icon('shield')}保護の記録を見る</button>${sitePerm(new URL(cur().url).host)}`);
 }
 async function fillPop(el) {
   const st = await vault.status(); if (!st.exists || !st.unlocked) return sheet('vault');
@@ -273,11 +306,11 @@ async function fillPop(el) {
 }
 
 /* ===== 手元 ===== */
-const SHEETS = { vault: ['key', '金庫'], marks: ['bookmark', 'ブックマーク'], history: ['clock', '履歴'], notes: ['note', 'メモ'], downloads: ['down', 'ダウンロード'], guard: ['shield', '保護の記録'], exts: ['puzzle', '拡張機能'], syncs: ['sync', '同期'], settings: ['gear', '設定'] };
+const SHEETS = { vault: ['key', '金庫'], marks: ['bookmark', 'ブックマーク'], history: ['clock', '履歴'], notes: ['note', 'メモ'], downloads: ['down', 'ダウンロード'], guard: ['shield', '保護の記録'], privacy: ['person', '教える情報'], exts: ['puzzle', '拡張機能'], syncs: ['sync', '同期'], settings: ['gear', '設定'] };
 let sheetNow, sheetBack, vMode = '', vCode = '';
 async function sheet(k) {
   closePop(); if (!sheetNow) sheetBack = document.activeElement; sheetNow = k; $('#veil').hidden = false; const el = $('#sheet');
-  const html = await ({ vault: vaultHtml, marks: marksHtml, history: historyHtml, notes: notesHtml, downloads: downloadsHtml, guard: guardHtml, exts: extsHtml, syncs: syncHtml, settings: settingsHtml })[k](); if (sheetNow !== k) return;
+  const html = await ({ vault: vaultHtml, marks: marksHtml, history: historyHtml, notes: notesHtml, downloads: downloadsHtml, guard: guardHtml, privacy: privacyHtml, exts: extsHtml, syncs: syncHtml, settings: settingsHtml })[k](); if (sheetNow !== k) return;
   const keep = el.dataset.k === k && !el.hidden ? el.querySelector('.body')?.scrollTop : 0; el.dataset.k = k;
   el.innerHTML = `<button class="ib cx" data-do="closesheet" aria-label="閉じる">${icon('close')}</button><nav aria-label="手元">${Object.entries(SHEETS).map(([n, [i, l]]) => `<button data-do="${n}" aria-current="${n === k}">${icon(i)}${l}</button>`).join('')}</nav><div class="body">${html}</div>`; el.hidden = false; el.querySelector('.body').scrollTop = keep;
   (el.querySelector('.body form input') || el.querySelector('nav [aria-current=true]')).focus({ preventScroll: true });
@@ -384,7 +417,7 @@ async function act(cmd, el) {
       if (c === 'space') setSpace(a); else if (c === 'tile') go(toUrl(S.tiles[a][2])); else { S[c] = a; render(); again(); syncSoon(); } break;
     case 'space1': case 'space2': case 'space3': setSpace(SPACES[c[5] - 1][0]); break;
     case 'notes': case 'downloads': noteId = null; sheet(c); break;
-    case 'vault': case 'marks': case 'history': case 'guard': case 'exts': case 'syncs': case 'settings': vMode = ''; extAsk = null; syShow = ''; sheet(c); break;
+    case 'vault': case 'marks': case 'history': case 'guard': case 'privacy': case 'exts': case 'syncs': case 'settings': vMode = ''; extAsk = null; syShow = ''; sheet(c); break;
     case 'closesheet': closeSheet(); break;
     case 'palette': openPalette(); break;
     case 'address': (cur()?.url ? $('#addr') : $('#q'))?.focus(); break;
@@ -453,7 +486,14 @@ async function act(cmd, el) {
     case 'find': if (!DEMO && cur()?.url) { $('#find').hidden = false; $('#find-q').select(); $('#find-q').focus(); } break;
     case 'findnext': if ($('#find-q').value) view(cur())?.findInPage($('#find-q').value, { findNext: true }); break;
     case 'findclose': $('#find').hidden = true; view(cur())?.stopFindInPage?.('clearSelection'); break;
-    case 'allow': case 'deny': host.call('answer', a, c === 'allow'); $('#ask').hidden = true; break;
+    case 'allow': case 'once': case 'deny': {
+      const q = live.asks.find(x => x.id === a); live.asks = live.asks.filter(x => x !== q); showAsk(); if (!q) break;
+      if (c !== 'once' && !q.private) { for (const k of q.kinds) setPerm(q.host, k, c); await syncHost(); save(); }
+      await host.call('answer', a, c !== 'deny', c === 'once' ? 'once' : 'always'); if (sheetNow === 'privacy') again(); if (c === 'deny' && !q.private) toast('断りました。盾のボタンからいつでも変えられます'); break;
+    }
+    case 'pmode': S.permAll = a === 'strict' ? { ...STRICT } : {}; await syncHost(); save(); again(); toast(a === 'strict' ? 'きびしい設定にしました。サイトごとの設定はそのままです' : 'ふつうの設定に戻しました'); break;
+    case 'pdel': delete S.perm[a]; host?.call('perm.forget', a); await syncHost(); save(); again(); break;
+    case 'pclear': S.asked = []; save(); again(); break;
   }
 }
 const copy = async s => { try { await navigator.clipboard.writeText(s); toast('写しました'); } catch { toast('写せませんでした。手で選んで写してください'); } };
@@ -481,14 +521,17 @@ document.addEventListener('submit', async e => {
     if (f === 'recover') { await vault.recover(v('rc'), v('m1')); toast('新しいマスターパスワードに変えました'); }
     if (f === 'add') { const o = GroundVault.originOf(v('a1')); if (!o) throw new Error('https'); await vault.add([{ title: hostOf(o), url: o, user: v('a2'), pass: v('a3') }]); }
     if (f === 'join') { const n = await vault.join(v('j1')); live.foreign = false; toast(n ? `${n}件を移して、ひとつの金庫にしました` : 'この端末でも使えるようになりました'); }
+    if (f === 'place') { const la = +v('pl-a').trim(), lo = +v('pl-o').trim(); if (!v('pl-a').trim() || !v('pl-o').trim() || !(Math.abs(la) <= 90 && Math.abs(lo) <= 180)) throw new Error('place'); S.place = { name: '自分で入れた場所', lat: la, lon: lo }; placeOwn = false; await syncHost(); save(); toast('教える位置を変えました'); }
     if (['setup', 'recover', 'add', 'join'].includes(f)) syncSoon();
     if (f === 'sync') { const c = await host.call('sync.start', { mode: syMode, target: syMode === 'folder' ? syFolder : v('sy-t'), name: v('sy-n'), code: syJoin ? v('sy-c') : '' }); live.sync = { on: true }; if (!syJoin) { syShow = c; S.marks.forEach(m => { m.t ||= Date.now(); }); if (!S.prefsT) S.prefsT = Date.now(); } syncNow(); }
     vMode = ''; again();
-  } catch (x) { er.textContent = x.message === 'mismatch' ? '二つの入力が違います。' : x.message === 'https' ? 'https で始まるアドレスを入れてください。' : f === 'sync' ? x.message.replace(/^.*Error: /, '') : vErr(x); b.disabled = false; }
+  } catch (x) { er.textContent = x.message === 'place' ? '緯度は-90から90、経度は-180から180の数字で入れてください。' : x.message === 'mismatch' ? '二つの入力が違います。' : x.message === 'https' ? 'https で始まるアドレスを入れてください。' : f === 'sync' ? x.message.replace(/^.*Error: /, '') : vErr(x); b.disabled = false; }
 });
 function csv(t) { const rows = [[]]; let c = '', q = false; for (let i = 0; i < t.length; i++) { const x = t[i]; if (q) { if (x === '"') { if (t[i + 1] === '"') { c += x; i++; } else q = false; } else c += x; } else if (x === '"') q = true; else if (x === ',') { rows.at(-1).push(c); c = ''; } else if (x === '\n') { rows.at(-1).push(c.replace(/\r$/, '')); c = ''; rows.push([]); } else c += x; } rows.at(-1).push(c.replace(/\r$/, '')); return rows.filter(r => r.length > 1); }
 document.addEventListener('change', async e => {
   const el = e.target;
+  if (el.dataset.perm) { const [h, k] = el.dataset.perm.split('|'); if (h) { setPerm(h, k, el.value); if (el.value === 'follow') host?.call('perm.forget', h, k); } else if (el.value === DEFS[k]) delete S.permAll[k]; else S.permAll[k] = el.value; await syncHost(); save(); if (sheetNow === 'privacy') again(); else toast('変えました。ページを再読み込みすると反映されます'); }
+  if (el.dataset.place !== undefined) { if (el.value === 'own') placeOwn = true; else { placeOwn = false; S.place = el.value === 'os' ? null : { ...PLACES[el.value] }; await syncHost(); save(); } again(); }
   if (el.dataset.set) { S.set[el.dataset.set] = /^\d+$/.test(el.value) ? +el.value : el.value; await syncHost(); save(); }
   if (el.dataset.tile) { const [i, k] = el.dataset.tile.split(','); if (el.value.trim()) S.tiles[i][k] = el.value.trim(); render(); syncSoon(); }
   if (el.dataset.file && el.files[0]) {
@@ -524,7 +567,8 @@ host?.on((type, d) => {
   if (type === 'download') { const i = live.dl.findIndex(x => x.id === d.id), first = i < 0; first ? live.dl.unshift(d) : live.dl[i] = d; if (sheetNow === 'downloads') again(); if (d.state === 'completed') toast(`保存しました: ${d.name}`); else if (d.state === 'interrupted') toast(`保存できませんでした: ${d.name}`); else if (d.state === 'progressing' && first) toast(`保存しています: ${d.name}`); }
   if (type === 'refused') { $('#ask').innerHTML = `<div><b>Googleがこのブラウザからのログインを断りました</b><br>${esc(d.host)} を普段のブラウザで開けます</div><button class="btn q" data-do="refno">閉じる</button><button class="btn" data-do="refopen:${d.id}">普段のブラウザで開く</button>`; $('#ask').dataset.ref = d.id; $('#ask').hidden = false; }
   if (type === 'refusedend' && $('#ask').dataset.ref === d.id) { delete $('#ask').dataset.ref; $('#ask').hidden = true; }
-  if (type === 'permission') { delete $('#ask').dataset.ref; const n = { media: 'カメラとマイク', geolocation: '現在地', notifications: '通知', 'clipboard-read': 'クリップボードの読み取り', midi: 'MIDI機器' }[d.perm]; $('#ask').innerHTML = `<div><b>${esc(d.origin)}</b><br>${n}の利用を求めています</div><button class="btn q" data-do="deny:${d.id}">許可しない</button><button class="btn" data-do="allow:${d.id}">許可</button>`; $('#ask').hidden = false; }
+  if (type === 'asked') { if (!d.private) { S.asked.unshift({ host: d.host, kinds: d.kinds, ok: d.ok, how: d.how, t: Date.now() }); S.asked.length = Math.min(S.asked.length, 200); save(); } if (d.how === 'auto' && !d.ok) toast(`設定に従って断りました: ${kindNames(d.kinds)}（${d.host}）`); if (sheetNow === 'privacy' && !$('#sheet').contains(document.activeElement?.closest('input,select'))) again(); }
+  if (type === 'permission') { live.asks.push(d); showAsk(); }
   if (type === 'memory') { live.mem = d.mb; if (S.set.memMB && d.mb > S.set.memMB) { const t = S.tabs.filter(x => x !== cur() && x.url && !x.sleep).sort((a, b) => a.used - b.used)[0]; if (suspend(t)) renderTabs(); } }
 });
 setInterval(() => { if (!S.set.sleepMin) return; const lim = Date.now() - S.set.sleepMin * 6e4; const c = cur(); if (c) c.used = Date.now(); if (S.tabs.filter(t => t.used < lim && suspend(t)).length) renderTabs(); }, 30000);
