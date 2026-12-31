@@ -55,3 +55,8 @@
 /* 流れている音 */
 .playing{position:sticky;top:calc(8px + var(--t));z-index:2;display:flex;align-items:center;gap:14px;min-height:66px;padding:9px 9px 9px 18px;margin-bottom:12px;border-radius:33px;background:var(--p);box-shadow:inset 0 0 0 1px var(--pl),0 8px 22px #1a0f0a24}.playing>.i{color:var(--mark)}.playing span{flex:1;min-width:0}.playing b{display:block;font-size:15px}.playing small{color:var(--psub);font-size:12.5px}.playing .btn{display:flex;align-items:center;gap:8px;flex:none}
 @media(max-height:680px){.home:has(.strip) .logo{display:none}.home:has(.strip) .wm{margin-top:auto}}
+/* 日付、近道、QR、息 */
+.phone .dform .in1{height:48px;border-radius:24px;padding:0 18px;flex:1 1 100%;-webkit-appearance:none;appearance:none;color:inherit}.phone .dform #dy-d{flex:1 1 130px}.phone .dform label{min-height:48px;font-size:15px}.phone .dayr{gap:16px}.phone .dayr .more,.jrow .more{width:46px;height:50px;display:grid;place-items:center;color:var(--psub);flex:none}.phone .dayr .dn{width:88px}
+.jrow{gap:14px}.jrow>div{flex:1;min-width:0}.jk{min-width:44px;height:40px;padding:0 10px;border-radius:12px;background:var(--ph);color:var(--mark);display:grid;place-items:center;font-weight:700;flex:none}.phone .btn .i{flex:none}
+.qrc{display:block;width:min(66vw,280px);border-radius:16px;margin:4px auto 12px;box-shadow:0 0 0 1px var(--pl)}.memo b .i{display:inline-block;width:17px;height:17px;vertical-align:-3px;margin-right:6px;color:var(--mark)}
+.phone .bopt .seg{margin:0}.phone .bopt{margin-bottom:12px}.phone .stm{margin:4px 0 12px}.phone .stm .seg{margin:0;max-width:none;flex:1 1 100%}.phone .stm .seg button{font-size:13px}.phone .bcard{height:200px}.phone .bcard>span{flex-direction:column;gap:1px}

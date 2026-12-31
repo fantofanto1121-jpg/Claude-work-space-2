@@ -1,6 +1,6 @@
 // 背景の音。録音は使わず、雑音を削ってその場で作る
 const Sound = (() => {
-  const LEN = 7; let ctx, now = null, kind = '', vol = .5;
+  const LEN = 7; let ctx, now = null, kind = '', vol = .5, until = 0, tm;
   // 終わりと始まりを重ねて、つなぎ目の音を消す
   const buf = (c, fill) => { const r = c.sampleRate, n = r * LEN, x = r, b = c.createBuffer(2, n, r); for (let ch = 0; ch < 2; ch++) { const s = new Float32Array(n + x), d = b.getChannelData(ch); fill(s, r); for (let i = 0; i < n; i++) d[i] = i < x ? s[i] * Math.sqrt(i / x) + s[n + i] * Math.sqrt(1 - i / x) : s[i]; } return b; };
   const white = s => { for (let i = 0; i < s.length; i++) s[i] = Math.random() * 2 - 1; };
@@ -19,7 +19,8 @@ const Sound = (() => {
     return src;
   }
   const fade = (n, to, s) => { n.gain.cancelScheduledValues(ctx.currentTime); n.gain.setValueAtTime(n.gain.value, ctx.currentTime); n.gain.linearRampToValueAtTime(to, ctx.currentTime + s); };
-  const stop = () => { if (!now) return; const o = now; now = null; kind = ''; fade(o.out, 0, .8); setTimeout(() => { o.src.forEach(s => s.stop()); o.out.disconnect(); if (!now) ctx.suspend(); }, 900); };
-  const play = k => { ctx ||= new AudioContext(); stop(); ctx.resume(); const out = ctx.createGain(); out.gain.value = 0; out.connect(ctx.destination); now = { out, src: build(ctx, k, out) }; kind = k; fade(out, vol, 1.2); };
-  return { build, play, stop, get kind() { return kind; }, set volume(v) { vol = v; if (now) fade(now.out, v, .1); } };
+  const halt = (s = .8) => { if (!now) return; const o = now; now = null; kind = ''; fade(o.out, 0, s); setTimeout(() => { o.src.forEach(s => s.stop()); o.out.disconnect(); if (!now) ctx.suspend(); }, s * 1000 + 100); };
+  const timer = min => { clearTimeout(tm); until = min ? Date.now() + min * 6e4 : 0; if (min) tm = setTimeout(() => { until = 0; halt(8); document.dispatchEvent(new Event('sound-end')); }, min * 6e4); }, stop = () => { timer(0); halt(); };
+  const play = k => { ctx ||= new AudioContext(); halt(); ctx.resume(); const out = ctx.createGain(); out.gain.value = 0; out.connect(ctx.destination); now = { out, src: build(ctx, k, out) }; kind = k; fade(out, vol, 1.2); };
+  return { build, play, stop, timer, get until() { return until; }, get kind() { return kind; }, set volume(v) { vol = v; if (now) fade(now.out, v, .1); } };
 })();

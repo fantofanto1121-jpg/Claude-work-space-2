@@ -1,5 +1,5 @@
 // 電波がなくても開けるようにする。手元の写しをすぐ出し、裏で新しい版を取りに行く（次に開いたとき入れ替わる）
-const BOX = 'ground-phone', ALL = ['phone.html', 'phone.css', 'style.css', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'js/icons.js', 'js/scenes.js', 'js/art.js', 'js/season.js', 'js/calc.js', 'js/sound.js', 'js/phone.js', 'fonts/NotoSansJP-subset.woff2', 'fonts/Syne-Ground.woff2'];
+const BOX = 'ground-phone', ALL = ['phone.html', 'phone.css', 'style.css', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'js/icons.js', 'js/scenes.js', 'js/art.js', 'js/season.js', 'js/calc.js', 'js/calm.js', 'vendor/qrcode.js', 'js/sound.js', 'js/phone.js', 'fonts/NotoSansJP-subset.woff2', 'fonts/Syne-Ground.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(BOX).then(c => c.addAll(ALL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
