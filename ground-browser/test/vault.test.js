@@ -25,3 +25,19 @@ test('項目のすり替えを検出する', async () => {
   const s = mem(), v = new Vault({ argon2id, store: s }); await v.setup(PW); await v.add([{ url: 'https://a.example', pass: '1' }, { url: 'https://b.example', pass: '2' }]);
   s.swap(d => { const [a, b] = d.items; [a.pass, b.pass] = [b.pass, a.pass]; }); await assert.rejects(v.reveal((await v.list())[0].id));
 });
+test('同期: 金庫を別の端末で使い、追加と削除がそろう', async () => {
+  const sa = mem(), sb = mem(), a = new Vault({ argon2id, store: sa }), b = new Vault({ argon2id, store: sb }); await a.setup(PW); await a.add([{ url: 'https://one.example', user: 'u', pass: 'himitsu-1' }, { url: 'https://two.example', user: 'u', pass: '2' }]);
+  const box = await a.share(); assert(!JSON.stringify(box).includes('himitsu') && !JSON.stringify(box).includes('one.example')); await assert.rejects(b.join(box, 'chigau-password'), /wrong/); assert.equal((await b.status()).exists, false);
+  await b.join(box, PW); assert.equal((await b.list()).length, 2); await b.add({ url: 'https://three.example', pass: '3' }); await b.remove((await b.list())[0].id);
+  a.lock(); assert.equal(await a.absorb(await b.share()), true); assert.equal(await a.absorb(await b.share()), false); await a.unlock(PW); assert.deepEqual((await a.list()).map(i => i.url), ['https://two.example', 'https://three.example']);
+  await b.absorb(await a.share()); assert.equal((await b.list()).length, 2); // 消したものは戻らない
+});
+test('同期: 別々の金庫をひとつにする、壊れた包みを断る', async () => {
+  const a = new Vault({ argon2id, store: mem() }), b = new Vault({ argon2id, store: mem() }); await a.setup(PW); await a.add([{ url: 'https://same.example', user: 'x', pass: '1' }]); await b.setup('betsu-no-kagi-99'); await b.add([{ url: 'https://same.example', user: 'x', pass: '1' }, { url: 'https://mine.example', user: 'y', pass: '9' }]);
+  const box = await a.share(); assert.equal(await b.absorb(box), false); b.lock(); await assert.rejects(b.join(box, PW), /locked/); await b.unlock('betsu-no-kagi-99'); await b.join(box, PW);
+  const l = await b.list(); assert.equal(l.length, 2); assert.equal(await b.reveal(l.find(i => i.user === 'y').id), '9'); b.lock(); await b.unlock(PW);
+  await assert.rejects(a.join({ ...box, items: 'x' }, PW), /missing/); const [r] = await Promise.all([b.add({ url: 'https://p.example', pass: 'p' }), b.absorb(box), b.add({ url: 'https://q.example', pass: 'q' })]); assert.equal((await b.list()).length, 4);
+});
+test('同期: 復旧で変えたマスターパスワードも伝わる', async () => {
+  const a = new Vault({ argon2id, store: mem() }), b = new Vault({ argon2id, store: mem() }), code = await a.setup(PW); await b.join(await a.share(), PW); await new Promise(r => setTimeout(r, 5)); a.lock(); await a.recover(code, 'atarashii-kagi-1'); await b.absorb(await a.share()); b.lock(); await assert.rejects(b.unlock(PW), /wrong/); await b.unlock('atarashii-kagi-1');
+});

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, ipcMain, protocol, session, net, safeStorage, webContents, powerMonitor, dialog } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, protocol, session, net, safeStorage, webContents, powerMonitor, dialog, shell } = require('electron');
 const path = require('node:path'), fs = require('node:fs'), { pathToFileURL } = require('node:url'), { randomUUID } = require('node:crypto');
 const { getDomain } = require('tldts'), { argon2id } = require('hash-wasm');
 const { Request } = require('@ghostery/adblocker'), os = require('node:os');
@@ -15,7 +15,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'ground', privileges: { standard
 app.on('session-created', s => { s.setSpellCheckerDictionaryDownloadURL('ground://none/'); s.setSpellCheckerEnabled(false); });
 app.commandLine.appendSwitch('disable-component-update');
 
-let win, cfg = { block: true, relaxed: [], httpOk: [], doh: 'os', autolock: 5, danger: true, dangerOk: [], update: 'install' };
+let win, cfg = { block: true, relaxed: [], httpOk: [], doh: 'os', autolock: 5, danger: true, dangerOk: [], update: 'install', syncPw: true };
 const send = (type, data) => { if (win && !win.isDestroyed()) win.webContents.send('ground', type, data); };
 const siteOf = u => { try { const x = new URL(u); return getDomain(x.hostname, { allowPrivateDomains: true }) || x.hostname; } catch { return ''; } };
 const isLocal = h => h === 'localhost' || h.endsWith('.localhost') || h === '[::1]' || /^(127|10|192\.168|169\.254|172\.(1[6-9]|2\d|3[01]))\./.test(h);
@@ -30,7 +30,7 @@ const stubKey = randomUUID(), stubs = new Map();
 const stub = x => { stubs.set(x.filename, x.dataUrl); return `ground-stub://${stubKey}/${encodeURIComponent(x.filename)}`; };
 const serveStub = async q => { const u = new URL(q.url), d = u.host === stubKey && stubs.get(decodeURIComponent(u.pathname.slice(1))); if (!d) return new Response('', { status: 404 }); const f = await fetch(d); return new Response(await f.arrayBuffer(), { headers: { 'content-type': f.headers.get('content-type') || 'text/plain', 'access-control-allow-origin': '*' } }); };
 const cosmetic = (url, x) => { const u = new URL(url); return lists.engine.getCosmeticsFilters({ url, hostname: u.hostname, domain: getDomain(u.hostname) || '', ...x }); };
-const pageOf = e => { const w = e.sender, f = e.senderFrame; return w.getType() === 'webview' && f && f === w.mainFrame && lists.engine && guarded(f.url) ? f.url : null; };
+const pageOf = e => { const w = e.sender, f = e.senderFrame; return (w.getType() === 'webview' || popupWc.has(w.id)) && f && f === w.mainFrame && lists.engine && guarded(f.url) ? f.url : null; };
 ipcMain.on('ground-page', e => {
   let out = null; const url = pageOf(e); // returnValue は代入した時点で返るので、最後に一度だけ入れる
   if (url) try { const r = cosmetic(url, { getBaseRules: true, getInjectionRules: true, getExtendedRules: false, getRulesFromHostname: true, getRulesFromDOM: false }); if (r.active !== false) { if (r.styles) e.sender.insertCSS(r.styles, { cssOrigin: 'user' }).catch(() => {}); out = { scripts: r.scripts }; } } catch (x) { console.error(x); }
@@ -55,7 +55,8 @@ function setupSession(part) {
     let u; try { u = new URL(d.url); } catch { return done({}); }
     if (d.resourceType === 'mainFrame') {
       if (u.protocol === 'http:' && !isLocal(u.hostname) && !cfg.httpOk.includes(u.hostname)) { u.protocol = 'https:'; send('upgraded', { wc: d.webContentsId, host: u.hostname }); return done({ redirectURL: u.href }); }
-      const bad = unsafe(d.url); if (bad) { send('danger', { wc: d.webContentsId, url: d.url, host: u.hostname, ...bad }); return done({ cancel: true }); }
+      const bad = unsafe(d.url); if (bad && popupWc.has(d.webContentsId)) { const c = webContents.fromId(d.webContentsId), w = c && BrowserWindow.fromWebContents(c); setImmediate(() => w?.close()); send('stopped', { host: u.hostname }); return done({ cancel: true }); }
+      if (bad) { send('danger', { wc: d.webContentsId, url: d.url, host: u.hostname, ...bad }); return done({ cancel: true }); }
       const c = cfg.block && d.method === 'GET' ? trackers.clean(d.url) : null; if (c) return done({ redirectURL: c });
       top.set(d.webContentsId, d.url); return done({});
     }
@@ -98,6 +99,9 @@ const vault = new Vault({
     save: async d => writeFile('vault.json', JSON.stringify(d)),
     loadKey: async () => { const b = readFile('device.key'); if (!b) return null; const os = b[0] === 1, d = b.subarray(1); return new Uint8Array(os ? Buffer.from(safeStorage.decryptString(d), 'base64') : d); },
     saveKey: async k => { const os = osKey(); writeFile('device.key', Buffer.concat([Buffer.from([os ? 1 : 0]), os ? safeStorage.encryptString(Buffer.from(k).toString('base64')) : Buffer.from(k)])); },
+    // 金庫を切り替える途中で落ちても戻せるように控えを取り、終わったら消す
+    backup: async () => { for (const n of ['vault.json', 'device.key']) if (fs.existsSync(file(n))) fs.copyFileSync(file(n), file(n + '.before')); },
+    done: async () => { for (const n of ['vault.json', 'device.key']) fs.rmSync(file(n + '.before'), { force: true }); },
   },
 });
 const lockVault = () => { if (vault.key) { vault.lock(); send('locked'); } };
@@ -115,6 +119,14 @@ const sealed = { // 同期の設定。同期コードを含むのでOSの鍵保�
   save(c) { if (!c) return fs.rmSync(file('sync.bin'), { force: true }); const o = osKey(), j = JSON.stringify(c); writeFile('sync.bin', Buffer.concat([Buffer.from([o ? 1 : 0]), o ? safeStorage.encryptString(j) : Buffer.from(j)])); },
 };
 const sy = sync.create({ load: sealed.load, save: sealed.save, get: ownNet.get, isLocal });
+let foreign = null; // ほかの端末にある、手元とは別の金庫
+async function syncRun(body) {
+  if (body && cfg.syncPw) body = { ...body, vault: await vault.share() };
+  const r = await sy.run(body); if (!r) return r; foreign = null;
+  // 金庫の包みは画面に渡さず、ここで処理する
+  for (const o of r.others.sort((a, b) => b.at - a.at)) { const v = o.vault; delete o.vault; if (!cfg.syncPw || !v || !Vault.valid(v)) continue; const mine = await vault.share(); if (mine?.vid === v.vid) r.vaultChanged = await vault.absorb(v) || r.vaultChanged; else foreign ||= { name: String(o.name).slice(0, 30), vault: v }; }
+  r.foreign = !!foreign; return r;
+}
 const listState = () => ({ ads: lists.state.ads, danger: lists.state.danger });
 let started = false;
 function startUpdates() { // 画面から設定を受け取ってから始める
@@ -136,11 +148,12 @@ const api = {
   'update.check': () => updater.check(cfg.update === 'install' ? 'install' : 'look'),
   'update.install': () => updater.check('install'),
   'update.restart': () => { app.relaunch(); app.quit(); },
-  'sync.status': () => sy.status(), 'sync.start': o => sy.start(o), 'sync.run': b => sy.run(b), 'sync.stop': () => sy.stop(), 'sync.code': () => sy.code(),
+  'sync.status': () => sy.status(), 'sync.start': o => sy.start(o), 'sync.run': syncRun, 'sync.stop': () => { foreign = null; return sy.stop(); }, 'sync.code': () => sy.code(),
   'sync.folder': async () => (await dialog.showOpenDialog(win, { title: '同期に使うフォルダーを選ぶ', properties: ['openDirectory', 'createDirectory'] })).filePaths[0],
   ...Object.fromEntries(Object.entries(exts.api).map(([k, f]) => [k, (...a) => f(win, ...(k === 'ext.pick' ? [] : a))])),
   async clear(part) { if (!/^(persist:space-|private)/.test(part)) return; const s = session.fromPartition(part); await s.clearStorageData(); await s.clearCache(); },
-  'vault.status': () => vault.status(),
+  'vault.status': async () => ({ ...await vault.status(), foreign: foreign && { name: foreign.name, count: foreign.vault.items.length } }),
+  'vault.join': async pw => { if (!foreign) throw new Error('missing'); const n = await vault.join(foreign.vault, pw); foreign = null; return n; },
   'vault.setup': pw => vault.setup(pw),
   'vault.unlock': pw => vault.unlock(pw),
   'vault.recover': (c, pw) => vault.recover(c, pw),
@@ -163,6 +176,25 @@ ipcMain.handle('ground', async (e, name, ...args) => {
 });
 
 /* ---------- 窓 ---------- */
+// ページが開く窓。大きさを指定した窓（「〜でログイン」や決済）は元のページと話せるように本物の窓で開き、ほかは新しいタブにする
+const outside = url => { if (/^(mailto|tel):/i.test(url)) shell.openExternal(url).catch(() => {}); };
+function openers(wc) {
+  wc.setWindowOpenHandler(({ url, disposition }) => {
+    const from = wc.getURL(), web = /^https?:/.test(url);
+    if (web && guarded(from) && siteOf(from) !== siteOf(url) && (trackers.match(new URL(url)) || lists.engine?.match(ask({ id: 0, webContentsId: wc.id, url, resourceType: 'subFrame' }, from)).match)) { send('blocked', { wc: wc.id, host: new URL(url).hostname, cat: '広告', site: new URL(from).hostname }); return { action: 'deny' }; }
+    if (disposition === 'new-window' && (web || /^about:blank/.test(url) || !url)) return { action: 'allow', overrideBrowserWindowOptions: { parent: win, autoHideMenuBar: true, frame: true, titleBarStyle: 'default', fullscreen: false, webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true, spellcheck: false, webviewTag: false } } };
+    if (web) send('open', { url, wc: wc.id }); else outside(url);
+    return { action: 'deny' };
+  });
+  const guard = (ev, url) => { if (!/^(https?:|about:blank|blob:)/.test(url)) { ev.preventDefault(); outside(url); } };
+  wc.on('will-navigate', guard); wc.on('will-redirect', guard);
+  wc.on('did-create-window', w => {
+    const c = w.webContents, name = () => { let h = ''; try { h = new URL(c.getURL()).host; } catch {} w.setTitle(h ? `${h} - ${c.getTitle()}` : 'Ground'); }; // どのサイトの窓かを必ず見せる
+    popupWc.add(c.id); w.removeMenu(); w.on('page-title-updated', e => { e.preventDefault(); name(); }); c.on('did-navigate', name); openers(c); c.setWebRTCIPHandlingPolicy('default_public_interface_only');
+    w.on('closed', () => popupWc.delete(c.id));
+  });
+}
+const popupWc = new Set();
 app.on('web-contents-created', (_e, wc) => {
   wc.on('will-attach-webview', (ev, prefs, params) => {
     if (!/^(persist:space-[\w-]+|private)$/.test(params.partition || '')) return ev.preventDefault();
@@ -172,18 +204,14 @@ app.on('web-contents-created', (_e, wc) => {
   });
   if (wc.getType() === 'webview') {
     wc.setWebRTCIPHandlingPolicy('default_public_interface_only'); // ローカルIPを漏らさない
-    wc.setWindowOpenHandler(({ url }) => { const from = wc.getURL(); // 広告の窓は開かない
-      if (/^https?:/.test(url) && guarded(from) && siteOf(from) !== siteOf(url) && (trackers.match(new URL(url)) || lists.engine?.match(ask({ id: 0, webContentsId: wc.id, url, resourceType: 'subFrame' }, from)).match)) { send('blocked', { wc: wc.id, host: new URL(url).hostname, cat: '広告', site: new URL(from).hostname }); return { action: 'deny' }; }
-      if (/^https?:/.test(url)) send('open', { url, wc: wc.id }); return { action: 'deny' }; });
-    const guard = (ev, url) => { if (!/^(https?:|about:blank|blob:)/.test(url)) ev.preventDefault(); };
-    wc.on('will-navigate', guard); wc.on('will-redirect', guard);
+    openers(wc);
     wc.on('context-menu', (_v, p) => Menu.buildFromTemplate([
       ...(/^https?:/.test(p.linkURL) ? [{ label: 'リンクを新しいタブで開く', click: () => send('open', { url: p.linkURL, wc: wc.id, back: true }) }, { type: 'separator' }] : []),
       { label: '切り取り', role: 'cut', visible: p.isEditable }, { label: 'コピー', role: 'copy', enabled: !!p.selectionText }, { label: '貼り付け', role: 'paste', visible: p.isEditable },
       { type: 'separator' }, { label: '画像を保存', visible: p.mediaType === 'image', click: () => wc.downloadURL(p.srcURL) }, { label: '検証', click: () => wc.inspectElement(p.x, p.y) },
     ]).popup());
     wc.on('destroyed', () => top.delete(wc.id));
-  } else { wc.setWindowOpenHandler(() => ({ action: 'deny' })); wc.on('will-navigate', ev => ev.preventDefault()); }
+  } else { wc.setWindowOpenHandler(() => ({ action: 'deny' })); wc.on('will-navigate', (ev, url) => { if (!popupWc.has(wc.id)) ev.preventDefault(); }); }
 });
 
 function menu() {

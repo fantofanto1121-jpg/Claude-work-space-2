@@ -30,19 +30,21 @@
   class Vault {
     // store: { load(), save(obj), loadKey(), saveKey(Uint8Array) }
     constructor({ argon2id, store }) { this.argon2id = argon2id; this.store = store; this.key = null; }
+    // 書き込みを1つずつ順に行い、同期と追加が重なっても片方が消えないようにする
+    serial(f) { const r = (this.q || Promise.resolve()).then(f); this.q = r.catch(() => {}); return r; }
     async status() { const d = await this.store.load(); return { exists: !!d, unlocked: !!this.key, count: d ? d.items.length : 0 }; }
-    async kek(pw, salt) {
-      const dev = await this.store.loadKey(); if (!dev) throw new Error('no-device-key');
+    async kek(pw, salt, dev) {
+      dev ||= await this.store.loadKey(); if (!dev) throw new Error('no-device-key');
       const a = await this.argon2id({ ...ARGON, password: pw.normalize('NFKC'), salt, outputType: 'binary' });
       const ikm = new Uint8Array(a.length + dev.length); ikm.set(a); ikm.set(dev, a.length);
       const k = await hkdf(ikm, salt, 'ground/kek/v1'); a.fill(0); ikm.fill(0); return k;
     }
-    async wrap(d, pw) { const salt = rand(16); d.salt = b64(salt); d.main = await seal(await this.kek(pw, salt), this.key, 'vault-key/v1'); }
+    async wrap(d, pw) { const salt = rand(16); d.ht = Date.now(); d.salt = b64(salt); d.main = await seal(await this.kek(pw, salt), this.key, 'vault-key/v1'); }
     async setup(pw) {
       if (await this.store.load()) throw new Error('exists');
       if (pw.length < 10) throw new Error('short');
       await this.store.saveKey(rand(16)); this.key = rand(32);
-      const d = { v: 1, items: [] }, code = newCode(), rs = rand(16);
+      const d = { v: 1, vid: C.randomUUID(), items: [], dead: {} }, code = newCode(), rs = rand(16);
       await this.wrap(d, pw);
       d.rsalt = b64(rs); d.recovery = await seal(await hkdf(te.encode(normCode(code)), rs, 'ground/recovery/v1'), this.key, 'recovery/v1');
       await this.store.save(d); return code;
@@ -51,7 +53,8 @@
       const d = await this.store.load(); const k = await this.kek(pw, un64(d.salt));
       try { this.key = await open(k, d.main, 'vault-key/v1'); } catch { throw new Error('wrong'); }
     }
-    async recover(code, pw) {
+    recover(code, pw) { return this.serial(() => this._recover(code, pw)); }
+    async _recover(code, pw) {
       if (pw.length < 10) throw new Error('short');
       const d = await this.store.load(); let key;
       try { key = await open(await hkdf(te.encode(normCode(code)), un64(d.rsalt), 'ground/recovery/v1'), d.recovery, 'recovery/v1'); } catch { throw new Error('wrong'); }
@@ -65,20 +68,53 @@
       const it = { id, ver, key: await seal(this.need(), ik, a + '/key'), meta: await seal(ik, te.encode(JSON.stringify({ title, url, user })), a + '/meta'), pass: await seal(ik, te.encode(pass), a + '/pass') };
       ik.fill(0); return it;
     }
-    async add(list) {
+    add(list) { return this.serial(() => this._add(list)); }
+    async _add(list) {
       this.need(); const d = await this.store.load();
       for (const x of [].concat(list)) d.items.push(await this.encItem({ title: String(x.title || x.url || ''), url: String(x.url || ''), user: String(x.user || ''), pass: String(x.pass || '') }, C.randomUUID()));
       await this.store.save(d); return d.items.length;
     }
-    async remove(id) { this.need(); const d = await this.store.load(); d.items = d.items.filter(i => i.id !== id); await this.store.save(d); }
+    remove(id) { return this.serial(async () => { this.need(); const d = await this.store.load(); d.items = d.items.filter(i => i.id !== id); (d.dead ||= {})[id] = Date.now(); await this.store.save(d); }); }
+
+    /* 端末間の同期。金庫鍵で暗号化したままの項目を渡すので、施錠中でも動く。
+       開くには「同期コード（この包み全体の暗号）」と「マスターパスワード」の両方が要る。 */
+    share() { return this.serial(async () => {
+      const d = await this.store.load(), dev = await this.store.loadKey(); if (!d || !dev) return null;
+      if (!d.vid) { d.vid = C.randomUUID(); d.ht ||= 1; d.dead ||= {}; await this.store.save(d); }
+      return { v: 1, vid: d.vid, ht: d.ht || 1, salt: d.salt, main: d.main, rsalt: d.rsalt, recovery: d.recovery, items: d.items, dead: d.dead || {}, dev: b64(dev) };
+    }); }
+    static valid(r) { const box = x => x && typeof x.iv === 'string' && typeof x.ct === 'string'; return !!r && r.v === 1 && typeof r.vid === 'string' && Number.isFinite(r.ht) && typeof r.salt === 'string' && typeof r.rsalt === 'string' && box(r.main) && box(r.recovery) && typeof r.dev === 'string' && Array.isArray(r.items) && r.items.every(i => typeof i?.id === 'string' && Number.isInteger(i.ver) && box(i.key) && box(i.meta) && box(i.pass)) && !!r.dead && typeof r.dead === 'object'; }
+    // 同じ金庫どうしをまとめる。項目は作ったら変わらないので、追加と削除だけを合わせればよい
+    absorb(r) { return this.serial(async () => {
+      const d = await this.store.load(); if (!d || !Vault.valid(r) || d.vid !== r.vid) return false; const was = JSON.stringify(d);
+      d.dead = { ...r.dead, ...d.dead }; const have = new Set(d.items.map(i => i.id));
+      for (const i of r.items) if (!have.has(i.id)) { have.add(i.id); d.items.push(i); }
+      d.items = d.items.filter(i => !Object.hasOwn(d.dead, i.id));
+      if (r.ht > (d.ht || 1) && r.ht <= Date.now() + 864e5) { Object.assign(d, { ht: r.ht, salt: r.salt, main: r.main, rsalt: r.rsalt, recovery: r.recovery }); await this.store.saveKey(un64(r.dev)); }
+      if (JSON.stringify(d) === was) return false; await this.store.save(d); return true;
+    }); }
+    // 別の端末の金庫をこの端末でも使う。手元に別の金庫があれば、中身を移してひとつにする
+    join(r, pw) { return this.serial(async () => {
+      if (!Vault.valid(r)) throw new Error('missing'); const mine = await this.store.load(), dev = un64(r.dev); let moved = [];
+      if (mine?.items.length) for (const i of await this.list()) moved.push({ ...i, pass: await this.reveal(i.id) });
+      let key; const k = await this.kek(pw, un64(r.salt), dev); try { key = await open(k, r.main, 'vault-key/v1'); } catch { throw new Error('wrong'); }
+      const d = { v: 1, vid: r.vid, ht: r.ht, salt: r.salt, main: r.main, rsalt: r.rsalt, recovery: r.recovery, items: r.items.filter(i => !Object.hasOwn(r.dead, i.id)), dead: { ...r.dead } }, old = this.key;
+      try {
+        this.key = key; const has = new Set((await this.list(d)).map(i => i.url + '\n' + i.user));
+        const same = new Set(); for (const i of await this.list(d)) same.add(i.url + '\n' + i.user + '\n' + await this.reveal(i.id, d));
+        for (const m of moved) if (!has.has(m.url + '\n' + m.user) || !same.has(m.url + '\n' + m.user + '\n' + m.pass)) d.items.push(await this.encItem(m, C.randomUUID()));
+        await this.store.backup?.(); await this.store.save(d); await this.store.saveKey(dev); await this.store.done?.();
+      } catch (e) { this.key = old; throw e; }
+      return moved.length;
+    }); }
     // 一覧ではパスワードを復号しない
-    async list() {
-      const d = await this.store.load(), out = [];
-      for (const it of d.items) { const a = `${it.id}/${it.ver}`, ik = await open(this.need(), it.key, a + '/key'); out.push({ id: it.id, ...JSON.parse(td.decode(await open(ik, it.meta, a + '/meta'))) }); ik.fill(0); }
+    async list(d) {
+      this.need(); d ||= await this.store.load(); const out = [];
+      for (const it of d.items) try { const a = `${it.id}/${it.ver}`, ik = await open(this.need(), it.key, a + '/key'); out.push({ id: it.id, ...JSON.parse(td.decode(await open(ik, it.meta, a + '/meta'))) }); ik.fill(0); } catch (e) { if (!this.key) throw new Error('locked'); } // 壊れた1件のために全体を開けなくしない
       return out;
     }
-    async reveal(id) {
-      const d = await this.store.load(), it = d.items.find(i => i.id === id); if (!it) throw new Error('missing');
+    async reveal(id, d) {
+      d ||= await this.store.load(); const it = d.items.find(i => i.id === id); if (!it) throw new Error('missing');
       const a = `${it.id}/${it.ver}`, ik = await open(this.need(), it.key, a + '/key'), p = td.decode(await open(ik, it.pass, a + '/pass')); ik.fill(0); return p;
     }
     // 正式なアドレスが完全に一致し、HTTPSのときだけ候補にする
