@@ -142,7 +142,7 @@ function menu() {
 }
 function createWindow() {
   win = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 640, minHeight: 480, title: 'グラウンド', backgroundColor: '#F3EADC', autoHideMenuBar: true,
+    width: 1440, height: 900, minWidth: 640, minHeight: 480, title: 'Ground', backgroundColor: '#F3EADC', autoHideMenuBar: true,
     titleBarStyle: 'hidden', trafficLightPosition: { x: 22, y: 20 }, titleBarOverlay: process.platform === 'darwin' ? undefined : { color: '#F3EADC', symbolColor: '#2B1C16', height: 40 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, webviewTag: true, spellcheck: false },
   });

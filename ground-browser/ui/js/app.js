@@ -160,7 +160,7 @@ function renderTabs() {
   const list = inSpace().map(t => `<div class="tab ${t === a ? 'on' : ''} ${t.sleep ? 'sleep' : ''} ${t.loading ? 'load' : ''}" style="--c:${t.c}" data-id="${t.id}"><i class="dot"></i><button class="t" ${t === a ? 'aria-current="true"' : ''} title="${esc(t.title || '新しいタブ')}${t.sleep ? '（休止中）' : ''}">${esc(t.url ? t.title || hostOf(t.url) : '新しいタブ')}</button><button class="x" data-close="${t.id}" aria-label="タブを閉じる">${icon('close')}</button></div>`).join('');
   const rb = (i, l, d, x = '') => `<button class="rb" data-do="${d}" title="${l}" aria-label="${l}" ${x}>${icon(i)}<span>${l}</span></button>`;
   $('#tabs').innerHTML = pos === 'left'
-    ? `<div class="rb brand">${logo}<span>グラウンド</span></div>${rb('plus', '新しいタブ', 'new')}${rb('window', 'タブの一覧', 'wide', `aria-expanded="${S.wide}"`)}${rb('bookmark', 'ブックマーク', 'marks')}${rb('clock', '履歴', 'history')}<div class="side">${spaceSeg()}${list}</div>${rb('menu', 'メニュー', 'menu')}${rb('key', '金庫', 'vault')}`
+    ? `<div class="rb brand">${logo}<span class="wm">Ground</span></div>${rb('plus', '新しいタブ', 'new')}${rb('window', 'タブの一覧', 'wide', `aria-expanded="${S.wide}"`)}${rb('bookmark', 'ブックマーク', 'marks')}${rb('clock', '履歴', 'history')}<div class="side">${spaceSeg()}${list}</div>${rb('menu', 'メニュー', 'menu')}${rb('key', '金庫', 'vault')}`
     : pos === 'top' ? `<div class="lights" aria-hidden="true"><i></i><i></i><i></i></div><div class="list">${list}</div><div class="end">${ib('plus', '新しいタブ', 'new')}<button class="pill" data-do="menu" aria-label="スペース: ${spaceName()}">${spaceName()}</button>${ib('menu', 'メニュー', 'menu')}</div>`
     : `<div class="list">${list}</div>${ib('plus', '新しいタブ', 'new')}`;
   if (focus) $(`.tab[data-id="${focus}"] .t`)?.focus();
@@ -177,11 +177,11 @@ function renderBar() {
 }
 function renderHome() {
   const L = S.look, pos = body.dataset.tabs, tiles = `<div class="tiles">${S.tiles.map((t, i) => `<button class="tile" data-do="tile:${i}"><span class="k">${icon(t[0])}</span>${esc(t[1])}</button>`).join('')}</div>`, w = fmt(week());
-  const head = pos === 'bottom' ? `<div class="head">${L === 'contour' ? `<span class="brand">${logo}グラウンド</span>` : '<span class="brand"></span>'}${SPACES.slice(0, 3).map(([k, n]) => `<button class="sp" data-do="space:${k}" aria-pressed="${k === S.space}">${n}</button>`).join('')}${ib('menu', 'メニュー', 'menu')}</div>` : '';
+  const head = pos === 'bottom' ? `<div class="head">${L === 'contour' ? `<span class="brand">${logo}<span class="wm">Ground</span></span>` : '<span class="brand"></span>'}${SPACES.slice(0, 3).map(([k, n]) => `<button class="sp" data-do="space:${k}" aria-pressed="${k === S.space}">${n}</button>`).join('')}${ib('menu', 'メニュー', 'menu')}</div>` : '';
   const f = ph => `<div class="find">${field('q', ph)}</div>`, hr = new Date().getHours();
   $('#home').innerHTML = head + (L === 'strata'
-    ? `${logo}<h1>グラウンド</h1>${f('検索するか、アドレスを入力')}${tiles}<div class="foot"><button data-do="guard">今週、${w}件の追跡を止めました</button><button data-do="settings">利用状況の送信はオフ</button></div>`
-    : L === 'dusk' ? `<h1>グラウンド</h1><div class="date">${new Date().toLocaleDateString('ja-JP', { month: 'long', day: 'numeric' })} ${new Date().toLocaleDateString('ja-JP', { weekday: 'long' })}</div>${f('検索、タブ、履歴、操作を入力')}${tiles}<button class="note" data-do="guard"><span><b>${w}件</b><small>今週止めた追跡</small></span><em>詳しく見る</em></button>`
+    ? `${logo}<h1 class="wm">Ground</h1>${f('検索するか、アドレスを入力')}${tiles}<div class="foot"><button data-do="guard">今週、${w}件の追跡を止めました</button><button data-do="settings">利用状況の送信はオフ</button></div>`
+    : L === 'dusk' ? `<h1 class="wm">Ground</h1><div class="date">${new Date().toLocaleDateString('ja-JP', { month: 'long', day: 'numeric' })} ${new Date().toLocaleDateString('ja-JP', { weekday: 'long' })}</div>${f('検索、タブ、履歴、操作を入力')}${tiles}<button class="note" data-do="guard"><span><b>${w}件</b><small>今週止めた追跡</small></span><em>詳しく見る</em></button>`
     : `<div class="in"><h1>${hr >= 18 || hr < 4 ? '今夜は、' : '今日は、'}<br>どこから始めますか。</h1>${f('検索するか、アドレスを入力')}${tiles}</div>`);
   omni($('#home .find'));
 }
@@ -247,7 +247,7 @@ function guardHtml() {
   const ds = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return [d, S.counts[day(d)] || 0]; }), mx = Math.max(1, ...ds.map(d => d[1]));
   return `<h2>保護の記録</h2><div class="big">${fmt(week())}<small>件　今週止めた追跡</small></div><div class="week" role="img" aria-label="${ds.map(([d, n]) => `${d.getMonth() + 1}月${d.getDate()}日 ${n}件`).join('、')}">${ds.map(([d, n]) => `<div>${n}<i style="height:${n / mx * 72}%"></i>${'日月火水木金土'[d.getDay()]}</div>`).join('')}</div>${DEMO ? '<p>件数と下の一覧は見本です。</p>' : ''}
   <h3>止めた接続先</h3>${live.log.length ? live.log.slice(0, 60).map(x => `<div class="row" style="--c:${{ 広告: '#C49045', 計測: '#6F9490', 追跡: '#B5603F' }[x.cat]}"><i class="dot"></i><div><b>${esc(x.host)}</b><small>${esc(x.site)}</small></div><small>${x.cat}</small><span class="n">${x.n}</span></div>`).join('') : '<p>起動してから、まだ何も止めていません。</p>'}
-  <h3>グラウンド自身の通信</h3>${DEMO ? '<p>デスクトップ版では、ブラウザ自身がどこへ接続したかをここに表示します。</p>' : (S.set.doh !== 'os' ? '<div class="row"><div><b>名前解決（DNS over HTTPS）</b><small>設定で選んだ提供元に、サイト名を暗号化して問い合わせています</small></div></div>' : '') + ([...live.own].map(([h, n]) => `<div class="row"><div><b>${esc(h)}</b></div><span class="n">${n}</span></div>`).join('') || '<p>画面からの通信は記録されていません。利用状況の送信と自動更新は、この試作に入っていません。</p>')}`;
+  <h3>Ground自身の通信</h3>${DEMO ? '<p>デスクトップ版では、ブラウザ自身がどこへ接続したかをここに表示します。</p>' : (S.set.doh !== 'os' ? '<div class="row"><div><b>名前解決（DNS over HTTPS）</b><small>設定で選んだ提供元に、サイト名を暗号化して問い合わせています</small></div></div>' : '') + ([...live.own].map(([h, n]) => `<div class="row"><div><b>${esc(h)}</b></div><span class="n">${n}</span></div>`).join('') || '<p>画面からの通信は記録されていません。利用状況の送信と自動更新は、この試作に入っていません。</p>')}`;
 }
 function settingsHtml() {
   const r = (b, s, c) => `<div class="row"><div><b>${b}</b><small style="white-space:normal">${s}</small></div>${c}</div>`, sel = (k, o) => `<select data-set="${k}" aria-label="${k}">${o.map(([v, l]) => `<option value="${v}" ${String(S.set[k]) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;

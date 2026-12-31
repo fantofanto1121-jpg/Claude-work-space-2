@@ -216,3 +216,6 @@ body.full #tabs,body.full #bar{display:none}body.full #views{inset:0;border-radi
 @media(max-height:560px){[data-look=strata] #home{padding-top:64px}}
 #sheet .looks{max-width:420px}
 @media(max-aspect-ratio:13/10){[data-look=strata] #scene svg{height:109%}}
+/* 名前のロゴ文字 */
+@font-face{font-family:"Ground Logo";src:url(fonts/Syne-Ground.woff2) format("woff2");font-weight:800;font-display:block}
+.wm,[data-look] #home h1.wm{font-family:"Ground Logo","Noto Sans JP",sans-serif;font-weight:800;letter-spacing:-.005em;margin-right:0}

@@ -40,4 +40,4 @@
 - `ui/js/vault-core.js` 金庫の暗号処理
 - `ui/js/samples.js` 体験版の見本ページ
 
-書体は Noto Sans JP（SIL OFL 1.1、`ui/fonts/OFL.txt`）。Argon2idは hash-wasm（MIT）。
+書体は Noto Sans JP（SIL OFL 1.1、`ui/fonts/OFL.txt`）。ロゴの文字は Syne（SIL OFL 1.1、`ui/fonts/Syne-OFL.txt`）。Argon2idは hash-wasm（MIT）。
