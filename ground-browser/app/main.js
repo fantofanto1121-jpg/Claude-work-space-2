@@ -382,4 +382,5 @@ app.whenReady().then(() => {
   }, 5000);
   app.on('activate', () => { if (!win) createWindow(); });
 });
+app.on('second-instance', () => { if (!win) return createWindow(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
