@@ -1,7 +1,8 @@
-const { app, BrowserWindow, Menu, ipcMain, protocol, session, net, safeStorage, webContents, powerMonitor, dialog, shell, clipboard } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, protocol, session, net, safeStorage, webContents, powerMonitor, Notification, dialog, shell, clipboard } = require('electron');
 const path = require('node:path'), fs = require('node:fs'), { pathToFileURL } = require('node:url'), { randomUUID } = require('node:crypto');
 const { getDomain } = require('tldts'), { argon2id } = require('hash-wasm');
 const { Request } = require('@ghostery/adblocker'), os = require('node:os');
+const watch = require('./watch'), pageMarks = require('../ui/js/page-marks');
 const { Privacy, kindsOf, hostOf, MASK } = require('./privacy'), readPage = require('../ui/js/read-page'), trackers = require('./trackers'), { Vault, originOf } = require('../ui/js/vault-core');
 const lists = require('./lists'), exts = require('./extensions'), sync = require('./sync'), updater = require('./updater'), ownNet = require('./net');
 
@@ -225,6 +226,22 @@ async function saveAs(w, ext, data) {
   let name = `${base} ${stamp}.${ext}`, n = 1; while (fs.existsSync(path.join(dir, name))) name = `${base} ${stamp}-${n++}.${ext}`;
   await fs.promises.mkdir(dir, { recursive: true }); await fs.promises.writeFile(path.join(dir, name), data, { flag: 'wx' }); tell(randomUUID(), { name, path: path.join(dir, name), state: 'completed', got: data.length, total: data.length }); return name;
 }
+// 隠す部品を選んでもらう。押したことはページに伝えない
+function pickPart() {
+  globalThis.__groundPick?.(null);
+  return new Promise(done => {
+    const root = document.createElement('div'), sh = root.attachShadow({ mode: 'closed' }); root.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none';
+    sh.innerHTML = '<style>i{position:fixed;border:2px solid #A9502F;background:#A9502F2e;border-radius:4px;box-sizing:border-box}p{position:fixed;left:50%;top:14px;transform:translateX(-50%);margin:0;padding:11px 20px;border-radius:12px;background:#2B1C16;color:#FFF8EC;font:600 14px/1.5 system-ui,sans-serif;box-shadow:0 8px 26px #0005;white-space:nowrap}</style><i hidden></i><p>隠したい部品を押してください　　上矢印: 広げる　　Esc: やめる</p>';
+    const box = sh.querySelector('i'), O = { capture: true, passive: false }; let cur = null;
+    const show = e => { if (!e || e === document.body || e === document.documentElement || e === root) return; cur = e; const r = e.getBoundingClientRect(); box.hidden = false; box.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`; };
+    const path = e => { const p = []; for (; e && e !== document.body && e !== document.documentElement; e = e.parentElement) { if (/^[A-Za-z][\w-]*$/.test(e.id) && !/\d{4,}/.test(e.id) && document.querySelectorAll('#' + CSS.escape(e.id)).length === 1) { p.unshift('#' + CSS.escape(e.id)); return p.join('>'); } const s = [...(e.parentNode?.children || [])].filter(x => x.localName === e.localName); p.unshift(CSS.escape(e.localName) + (s.length > 1 ? `:nth-of-type(${s.indexOf(e) + 1})` : '')); } return 'body>' + p.join('>'); };
+    const eat = e => { e.preventDefault(); e.stopImmediatePropagation(); }, move = e => show(e.target), key = e => { eat(e); if (e.key === 'Escape') end(null); if (e.key === 'ArrowUp') show(cur?.parentElement); if (e.key === 'Enter' && cur) take(); };
+    const take = () => end({ q: path(cur), t: (cur.innerText || cur.getAttribute('aria-label') || cur.localName).replace(/\s+/g, ' ').trim().slice(0, 60) || cur.localName });
+    const click = e => { eat(e); if (e.button === 0) { if (!cur) show(e.target); if (cur) take(); } }, EAT = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick', 'auxclick', 'touchstart', 'touchend'];
+    const end = r => { clearTimeout(t); globalThis.__groundPick = null; root.remove(); removeEventListener('mousemove', move, O); removeEventListener('keydown', key, O); removeEventListener('click', click, O); EAT.forEach(k => removeEventListener(k, eat, O)); done(r); }, t = setTimeout(() => end(null), 60000);
+    globalThis.__groundPick = end; addEventListener('mousemove', move, O); addEventListener('keydown', key, O); addEventListener('click', click, O); EAT.forEach(k => addEventListener(k, eat, O)); document.documentElement.append(root);
+  });
+}
 const inPage = (w, code, gesture) => w.executeJavaScriptInIsolatedWorld(991, [{ code }], gesture);
 const need = wc => { const w = guest(wc); if (!w) throw new Error('nopage'); return w; };
 Object.assign(api, {
@@ -235,6 +252,17 @@ Object.assign(api, {
   async 'page.shot'(wc) { const w = need(wc), i = await w.capturePage(); if (i.isEmpty()) throw new Error('empty'); return saveAs(w, 'png', i.toPNG()); },
   async 'page.pdf'(wc) { const w = need(wc); return saveAs(w, 'pdf', await w.printToPDF({ printBackground: true, pageSize: 'A4' })); },
   'page.pip': wc => inPage(need(wc), `(async () => { if (document.pictureInPictureElement) { await document.exitPictureInPicture(); return 'off'; } const v = [...document.querySelectorAll('video')].filter(v => v.videoWidth).sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0]; if (!v) return 'none'; v.disablePictureInPicture = false; await v.requestPictureInPicture(); return 'on'; })()`, true),
+  // 線を引く。選んだ文字と前後40字だけを受け取り、次に開いたとき同じ場所を探して塗る
+  async 'page.mark'(wc) { const r = await inPage(need(wc), `${pageMarks};pageMarks('pick',document)`), s = (x, n) => String(x ?? '').slice(0, n); return !r ? null : r.long ? { long: true } : { s: s(r.s, 3000), pre: s(r.pre, 40), post: s(r.post, 40) }; },
+  async 'page.marks'(wc, list, go) { const r = await inPage(need(wc), `${pageMarks};pageMarks('paint',document,${JSON.stringify({ list: (Array.isArray(list) ? list : []).slice(0, 500), go })})`); return Array.isArray(r) ? r.length : 0; },
+  async 'page.hide'(wc) { const w = need(wc); w.focus(); const r = await inPage(w, `(${pickPart})()`); return r && typeof r.q === 'string' && r.q.length < 2000 && /^[\w#>:().\-\\ ]+$/.test(r.q) ? { q: r.q, t: String(r.t || '').slice(0, 60) } : null; },
+  // 見ている時間を数えてよいか。窓が後ろにあるか、5分以上触っていなければ数えない
+  here: () => !!win && !win.isDestroyed() && win.isFocused() && !win.isMinimized() && powerMonitor.getSystemIdleTime() < 300,
+  async 'watch.get'(part, url, prev) {
+    if (!/^persist:space-[\w-]+$/.test(part) || !/^https?:/.test(url) || unsafe(url)) throw new Error('nopage'); send('own', { url, why: 'ページの見張り' });
+    const r = await session.fromPartition(part).fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error('http ' + r.status); if (!/html|text/.test(r.headers.get('content-type') || '')) throw new Error('type'); return watch.compare((await r.text()).slice(0, 3e6), prev);
+  },
+  'watch.tell'(id, title) { if (!Notification.isSupported()) return; const n = new Notification({ title: 'ページが変わりました', body: String(title).slice(0, 100), icon: ICON, silent: true }); n.on('click', () => { win?.show(); send('cmd', 'watchopen:' + String(id)); }); n.show(); },
   'page.speed': (wc, r) => inPage(need(wc), `(() => { const v = [...document.querySelectorAll('video,audio')]; for (const x of v) { x.defaultPlaybackRate = x.playbackRate = ${[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].includes(r) ? r : 1}; x.preservesPitch = true; } return v.length; })()`),
   async 'backup.save'(text) {
     const r = await dialog.showSaveDialog(win, { title: '控えの保存先', defaultPath: path.join(app.getPath('documents'), `Ground-${new Date().toISOString().slice(0, 10)}.json`), filters: [{ name: 'Groundの控え', extensions: ['json'] }] });
@@ -307,9 +335,9 @@ app.on('web-contents-created', (_e, wc) => {
     wc.on('input-event', (_v, i) => { if (i.type === 'mouseDown') send('touch', { wc: wc.id }); }); // 2画面で、触ったほうを操作先にする
     wc.on('context-menu', (_v, p) => Menu.buildFromTemplate([
       ...(/^https?:/.test(p.linkURL) ? [{ label: 'リンクを新しいタブで開く', click: () => send('open', { url: p.linkURL, wc: wc.id, back: true }) }, { label: 'リンクを横に並べて開く', click: () => send('open', { url: p.linkURL, wc: wc.id, side: true }) }, { label: 'リンクのアドレスをコピー', click: () => clipboard.writeText(p.linkURL) }, { type: 'separator' }] : []),
-      ...(p.selectionText.trim() ? [{ label: '選んだ文字を検索', click: () => send('picked', { wc: wc.id, to: 'search', text: p.selectionText.trim().slice(0, 500) }) }, { label: '選んだ文字をメモに入れる', click: () => send('picked', { wc: wc.id, to: 'note', text: p.selectionText.trim().slice(0, 20000) }) }, { type: 'separator' }] : []),
+      ...(p.selectionText.trim() ? [{ label: '選んだ文字を検索', click: () => send('picked', { wc: wc.id, to: 'search', text: p.selectionText.trim().slice(0, 500) }) }, { label: '線を引く', click: () => send('cmd', 'mark') }, { label: '選んだ文字をメモに入れる', click: () => send('picked', { wc: wc.id, to: 'note', text: p.selectionText.trim().slice(0, 20000) }) }, { type: 'separator' }] : []),
       { label: '切り取り', role: 'cut', visible: p.isEditable }, { label: 'コピー', role: 'copy', enabled: !!p.selectionText }, { label: '貼り付け', role: 'paste', visible: p.isEditable },
-      { type: 'separator' }, { label: '画像を保存', visible: p.mediaType === 'image', click: () => wc.downloadURL(p.srcURL) }, { label: '検証', click: () => wc.inspectElement(p.x, p.y) },
+      { type: 'separator' }, { label: '画像を保存', visible: p.mediaType === 'image', click: () => wc.downloadURL(p.srcURL) }, { label: '部品を選んで隠す', click: () => send('cmd', 'hide') }, { label: '検証', click: () => wc.inspectElement(p.x, p.y) },
     ]).popup());
     wc.on('destroyed', () => top.delete(wc.id));
   } else { wc.setWindowOpenHandler(() => ({ action: 'deny' })); wc.on('will-navigate', (ev, url) => { if (!popupWc.has(wc.id)) ev.preventDefault(); }); }
@@ -321,7 +349,7 @@ function menu() {
     ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
     { label: 'タブ', submenu: [c('新しいタブ', 'CmdOrCtrl+T', 'new'), c('タブを閉じる', 'CmdOrCtrl+W', 'close'), c('閉じたタブを開く', 'CmdOrCtrl+Shift+T', 'reopen'), c('次のタブ', 'Ctrl+Tab', 'next'), c('前のタブ', 'Ctrl+Shift+Tab', 'prev')] },
     { label: '編集', submenu: [{ label: '元に戻す', role: 'undo' }, { label: 'やり直す', role: 'redo' }, { label: '切り取り', role: 'cut' }, { label: 'コピー', role: 'copy' }, { label: '貼り付け', role: 'paste' }, { label: 'すべて選択', role: 'selectAll' }, c('ページ内を検索', 'CmdOrCtrl+F', 'find')] },
-    { label: '表示', submenu: [c('コマンドバー', 'CmdOrCtrl+K', 'palette'), c('アドレス欄', 'CmdOrCtrl+L', 'address'), c('再読み込み', 'CmdOrCtrl+R', 'reload'), c('戻る', 'Alt+Left', 'back'), c('進む', 'Alt+Right', 'forward'), c('拡大', 'CmdOrCtrl+Plus', 'zoomin'), c('縮小', 'CmdOrCtrl+-', 'zoomout'), c('等倍', 'CmdOrCtrl+0', 'zoom0'), c('読みやすい表示', 'F9', 'reader'), c('横に並べる', 'CmdOrCtrl+Shift+E', 'split'), c('暗い表示', 'CmdOrCtrl+Shift+D', 'dark'), c('いま見えている画面を撮る', 'CmdOrCtrl+Shift+S', 'shot'), c('開発者ツール', 'F12', 'devtools')] },
+    { label: '表示', submenu: [c('コマンドバー', 'CmdOrCtrl+K', 'palette'), c('アドレス欄', 'CmdOrCtrl+L', 'address'), c('再読み込み', 'CmdOrCtrl+R', 'reload'), c('戻る', 'Alt+Left', 'back'), c('進む', 'Alt+Right', 'forward'), c('拡大', 'CmdOrCtrl+Plus', 'zoomin'), c('縮小', 'CmdOrCtrl+-', 'zoomout'), c('等倍', 'CmdOrCtrl+0', 'zoom0'), c('読みやすい表示', 'F9', 'reader'), c('横に並べる', 'CmdOrCtrl+Shift+E', 'split'), c('暗い表示', 'CmdOrCtrl+Shift+D', 'dark'), c('選んだ文字に線を引く', 'CmdOrCtrl+Shift+Y', 'mark'), c('いま見えている画面を撮る', 'CmdOrCtrl+Shift+S', 'shot'), c('開発者ツール', 'F12', 'devtools')] },
     { label: '手元', submenu: [c('ブックマークに追加', 'CmdOrCtrl+D', 'star'), c('履歴', 'CmdOrCtrl+H', 'history'), c('メモ', 'CmdOrCtrl+Shift+M', 'notes'), c('ダウンロード', 'CmdOrCtrl+J', 'downloads'), c('金庫', 'CmdOrCtrl+Shift+L', 'vault'), c('教える情報', 'CmdOrCtrl+Shift+I', 'privacy'), c('設定', 'CmdOrCtrl+,', 'settings')] },
     ...[1, 2, 3].map(n => ({ ...c('', 'CmdOrCtrl+' + n, 'space' + n), visible: false })),
   ]));

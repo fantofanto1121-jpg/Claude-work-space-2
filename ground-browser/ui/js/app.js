@@ -16,12 +16,15 @@ const TILES = [['mail', 'メール', 'https://mail.google.com/', 'https://mail.e
 const SPACES = [['work', '仕事'], ['school', '学校'], ['hobby', '趣味'], ['private', '記録しない']];
 const newTab = (space, url = '', title = '') => ({ id: uid(), space, url, title, c: COLORS[Math.floor(Math.random() * COLORS.length)], used: Date.now(), sleep: false, hist: url ? [url] : [], at: 0 });
 function fresh() {
-  const s = { v: 1, look: 'strata', pos: 'auto', wide: false, space: 'work', tabs: [], active: {}, marks: [], history: [], counts: {}, relaxed: [], httpOk: [], notes: [], dark: [], readSize: 19, permAll: {}, perm: {}, place: null, asked: [], sets: [], focus: { sites: [], min: 25, from: 0, until: 0 }, lookAuto: false, lookKept: 'strata', tiles: TILES.map(t => [t[0], t[1], DEMO ? t[3] : t[2]]), set: { engine: 'duckduckgo', block: true, sleepMin: 30, memMB: 2048, doh: 'os', autolock: 5, danger: true, update: 'install', syncPw: true }, dead: {}, prefsT: 0, dangerOk: [] };
+  const s = { v: 1, look: 'strata', pos: 'auto', wide: false, space: 'work', tabs: [], active: {}, marks: [], history: [], counts: {}, relaxed: [], httpOk: [], notes: [], dark: [], readSize: 19, permAll: {}, perm: {}, place: null, asked: [], sets: [], lines: {}, hide: {}, watch: [], time: {}, timeOn: false, warm: 0, warmNight: true, vol: 50, focus: { sites: [], min: 25, from: 0, until: 0 }, lookAuto: false, lookKept: 'strata', tiles: TILES.map(t => [t[0], t[1], DEMO ? t[3] : t[2]]), set: { engine: 'duckduckgo', block: true, sleepMin: 30, memMB: 2048, doh: 'os', autolock: 5, danger: true, update: 'install', syncPw: true }, dead: {}, prefsT: 0, dangerOk: [] };
   const t = newTab('work'); t.c = COLORS[0]; s.tabs.push(t); s.active.work = t.id;
   if (DEMO) {
     [['https://library.example/', '海辺の町の図書館', 1], ['https://memo.example/', '研究メモ', 2], ['https://route.example/', '駅から会場まで', 3]].forEach(([u, n, c]) => { const x = newTab('work', u, n); x.c = COLORS[c]; s.tabs.push(x); });
     [142, 231, 176, 98, 254, 209, 174].forEach((n, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); s.counts[day(d)] = n; });
     s.marks = [{ url: 'https://library.example/', title: '海辺の町の図書館' }];
+    s.lines = { 'https://library.example/': { title: '海辺の町の図書館', l: [{ id: 'l1', s: '潮風で本が傷まないよう、書庫の窓は年に二度しか開けません', pre: '', post: '', c: 'a', t: Date.now() - 36e5 }] } };
+    s.watch = [{ id: 'w1', url: 'https://library.example/', title: '海辺の町の図書館', space: 'work', every: 60, at: Date.now() - 12 * 6e4, marks: [], news: { t: Date.now() - 12 * 6e4, added: ['1月の休館日は4日と18日です'], gone: 1 } }];
+    s.timeOn = true; [[38, 22, 9, 14, 6], [52, 18, 21, 0, 11], [25, 40, 12, 8, 4], [61, 15, 0, 19, 9], [44, 31, 17, 12, 0], [12, 8, 48, 0, 15], [20, 26, 10, 5, 3]].forEach((m, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); s.time[day(d)] = Object.fromEntries(['library.example', 'memo.example', 'route.example', 'news.example', 'shop.example'].map((h, k) => [h, m[k] * 60]).filter(x => x[1])); });
     s.perm = { 'route.example': { geolocation: 'allow' }, 'library.example': { notifications: 'deny', referrer: 'deny' } }; s.asked = [['route.example', ['geolocation'], true, 'always', 26], ['library.example', ['notifications'], false, 'always', 95]].map(([host, kinds, ok, how, m]) => ({ host, kinds, ok, how, t: Date.now() - m * 6e4 }));
     s.history = [['https://route.example/', '駅から会場まで', 26], ['https://memo.example/', '研究メモ', 58], ['https://library.example/', '海辺の町の図書館', 95]].map(([url, title, m]) => ({ url, title, t: Date.now() - m * 6e4 }));
   }
@@ -87,13 +90,13 @@ function mount(t, load) {
   v = document.createElement('webview'); v.id = 'v-' + t.id; v.setAttribute('partition', t.space === 'private' ? 'private' : 'persist:space-' + t.space); v.setAttribute('allowpopups', ''); v.setAttribute('plugins', ''); v.src = t.url;
   const on = (n, f) => v.addEventListener(n, f);
   for (const n of ['did-attach', 'dom-ready']) on(n, () => { try { t.wc = v.getWebContentsId(); } catch {} });
-  on('dom-ready', () => { t.darkKey = null; paintDark(t); try { v.setAudioMuted(!!t.mute); } catch {} });
+  on('dom-ready', () => { t.darkKey = null; paintDark(t); t.hideKey = null; paintHide(t); paintLines(t, true); try { v.setAudioMuted(!!t.mute); } catch {} });
   on('did-start-loading', () => { t.loading = true; try { t.wc = v.getWebContentsId(); } catch {} renderTabs(); });
   on('did-stop-loading', () => { t.loading = false; renderTabs(); renderBar(); });
   on('page-title-updated', e => { t.title = e.title; if (S.history[0]?.url === t.url) S.history[0].title = e.title; renderTabs(); save(); });
   on('did-start-navigation', e => { if (e.isMainFrame && !e.isInPlace) { live.per.set(t.id, 0); closeReader(t); if (t.danger && t.danger.url !== e.url) t.danger = null; if (!again1.get(t.id)?.busy) { t.error = null; document.getElementById('e-' + t.id)?.remove(); } } });
   on('did-navigate', e => { if (!/^https?:/.test(e.url)) return; again1.delete(t.id); posted.delete(t.id); t.error = null; document.getElementById('e-' + t.id)?.remove(); if (e.url.startsWith('https:') && t.upgraded === hostOf(e.url)) t.upgraded = null; const was = t.seen; t.seen = t.url = e.url; if (was && hostOf(was) !== hostOf(e.url)) sweep(t.space, was); t.title = v.getTitle() || hostOf(e.url); record(t); render(); });
-  on('did-navigate-in-page', e => { if (e.isMainFrame && /^https?:/.test(e.url)) { if (e.url.split('#')[0] !== t.url.split('#')[0]) closeReader(t); t.url = e.url; renderBar(); save(); } });
+  on('did-navigate-in-page', e => { if (e.isMainFrame && /^https?:/.test(e.url)) { if (e.url.split('#')[0] !== t.url.split('#')[0]) closeReader(t); t.url = e.url; renderBar(); save(); paintLines(t); } });
   on('did-fail-load', e => { if (!e.isMainFrame || e.errorCode === -3) return; t.error = { code: e.errorDescription, url: e.validatedURL || t.url }; retry(t); fail(t); render(); });
   on('render-process-gone', e => { if (e.details?.reason === 'clean-exit') return; t.error = { code: 'CRASHED', url: t.url }; retry(t); fail(t); render(); });
   on('found-in-page', () => {}); on('enter-html-full-screen', () => body.classList.add('full')); on('leave-html-full-screen', () => body.classList.remove('full'));
@@ -156,12 +159,12 @@ function history1(d) {
 const can = d => { const t = cur(); if (!t?.url) return false; if (DEMO) return d < 0 ? t.at > 0 : t.at < t.hist.length - 1; try { return d < 0 ? view(t).canGoBack() : view(t).canGoForward(); } catch { return false; } };
 
 /* ===== 検索、アドレス、コマンドの共通部品 ===== */
-const CMDS = [['plus', '新しいタブ', 'new', 'T'], ['close', 'このタブを閉じる', 'close', 'W'], ['reload', '再読み込み', 'reload', 'R'], ['moon', '使っていないタブを休止', 'sleepall'], ['shield', 'このサイトを修復、または保護を戻す', 'repair'], ['shield', '保護の記録', 'guard'], ['key', '金庫', 'vault'], ['lock', '金庫を施錠', 'vlock'], ['bookmark', 'ブックマーク', 'marks'], ['bookmark', 'このページをブックマーク', 'star', 'D'], ['clock', '履歴', 'history', 'H'], ['doc', '読みやすい表示', 'reader'], ['split', '横に並べる、または並べるのをやめる', 'split'], ['contrast', 'このサイトを暗く表示、または戻す', 'dark'], ['note', 'メモ', 'notes'], ['note', 'このページにメモを付ける', 'notenew:page'], ['down', 'ダウンロード', 'downloads'], ['camera', 'いま見えている画面を撮る', 'shot'], ['doc', 'ページをPDFに保存', 'pdf'], ['pip', '動画を小窓で見る', 'pip'], ['person', '教える情報（位置、カメラ、個人情報）', 'privacy'], ['later', 'このページをあとで読む', 'keep'], ['later', 'あとで読む一覧', 'reads'], ['focus', '集中する', 'focus'], ['stack', 'タブの束', 'sets'], ['stack', 'いまのタブを束にする', 'setnew'], ['qr', 'QRで電話へ渡す', 'qr'], ['speed', '動画の速さ', 'speed'], ['clock', '景色を時刻に合わせる、またはやめる', 'lookauto'], ['copy', 'データの控えを保存', 'backup'], ['tack', 'このタブを固定、または外す', 'pin'], ['mute', 'このタブを消音、または戻す', 'mute'], ['puzzle', '拡張機能', 'exts'], ['sync', '端末間の同期', 'syncs'], ['sync', 'いますぐ同期', 'syncnow'], ['gear', '設定', 'settings', ','],
+const CMDS = [['plus', '新しいタブ', 'new', 'T'], ['close', 'このタブを閉じる', 'close', 'W'], ['reload', '再読み込み', 'reload', 'R'], ['moon', '使っていないタブを休止', 'sleepall'], ['shield', 'このサイトを修復、または保護を戻す', 'repair'], ['shield', '保護の記録', 'guard'], ['key', '金庫', 'vault'], ['lock', '金庫を施錠', 'vlock'], ['bookmark', 'ブックマーク', 'marks'], ['bookmark', 'このページをブックマーク', 'star', 'D'], ['clock', '履歴', 'history', 'H'], ['doc', '読みやすい表示', 'reader'], ['split', '横に並べる、または並べるのをやめる', 'split'], ['contrast', 'このサイトを暗く表示、または戻す', 'dark'], ['note', 'メモ', 'notes'], ['note', 'このページにメモを付ける', 'notenew:page'], ['down', 'ダウンロード', 'downloads'], ['camera', 'いま見えている画面を撮る', 'shot'], ['doc', 'ページをPDFに保存', 'pdf'], ['pip', '動画を小窓で見る', 'pip'], ['person', '教える情報（位置、カメラ、個人情報）', 'privacy'], ['pen', '選んだ文字に線を引く', 'mark'], ['pen', '線を引いたところ', 'lines'], ['erase', '部品を選んで隠す', 'hide'], ['eye', 'このページの変化を見張る', 'watchadd'], ['eye', '見張っているページ', 'watch'], ['bars', '1週間の振り返り', 'week'], ['rest', '休む（背景の音、暖かい色）', 'rest'], ['later', 'このページをあとで読む', 'keep'], ['later', 'あとで読む一覧', 'reads'], ['focus', '集中する', 'focus'], ['stack', 'タブの束', 'sets'], ['stack', 'いまのタブを束にする', 'setnew'], ['qr', 'QRで電話へ渡す', 'qr'], ['speed', '動画の速さ', 'speed'], ['clock', '景色を時刻に合わせる、またはやめる', 'lookauto'], ['copy', 'データの控えを保存', 'backup'], ['tack', 'このタブを固定、または外す', 'pin'], ['mute', 'このタブを消音、または戻す', 'mute'], ['puzzle', '拡張機能', 'exts'], ['sync', '端末間の同期', 'syncs'], ['sync', 'いますぐ同期', 'syncnow'], ['gear', '設定', 'settings', ','],
   ...Object.entries(LOOKS).map(([k, [n]]) => ['layers', `景色: ${n}`, 'look:' + k]), ...SPACES.map(([k, n]) => ['window', `スペース: ${n}`, 'space:' + k]), ['window', 'タブを上に置く', 'pos:top'], ['window', 'タブを左に置く（縦タブ）', 'pos:left'], ['window', 'タブを下に置く', 'pos:bottom'], ['window', 'タブの位置を景色に合わせる', 'pos:auto']];
 function lookup(q, all) {
   const k = q.trim().toLowerCase(), hit = (...s) => s.some(x => String(x).toLowerCase().includes(k)), out = [];
   if (!k) return all ? CMDS.map(c => ({ i: c[0], b: c[1], s: '操作', do: c[2] })) : [];
-  const jump = /^(\S+)\s+(.+)$/.exec(q.trim()), to = jump && JUMPS[jump[1].toLowerCase()], num = calc(q);
+  const jump = /^(\S+)\s+(.+)$/.exec(q.trim()), to = jump && JUMPS[jump[1].toLowerCase()], num = calc(q), con = convert(q);
   const url = toUrl(q), direct = !url.startsWith(ENGINES[S.set.engine][1]);
   const first = { i: direct ? 'open' : 'search', b: q.trim(), s: direct ? '開く' : ENGINES[S.set.engine][0] + 'で検索', url };
   S.tabs.filter(t => t !== cur() && t.url && hit(t.title, t.url)).slice(0, 4).forEach(t => out.push({ i: 'window', b: t.title || t.url, s: 'タブ / ' + SPACES.find(s => s[0] === t.space)[1], tab: t.id }));
@@ -169,7 +172,7 @@ function lookup(q, all) {
   S.marks.filter(m => hit(m.title, m.url)).slice(0, 3).forEach(m => { seen.add(m.url); out.push({ i: 'bookmark', b: m.title, s: hostOf(m.url), url: m.url }); });
   CMDS.filter(c => hit(c[1])).slice(0, all ? 8 : 4).forEach(c => out.push({ i: c[0], b: c[1], s: '操作', do: c[2] }));
   for (const h of S.history) { if (seen.size > 5) break; if (!seen.has(h.url) && hit(h.title, h.url)) { seen.add(h.url); out.push({ i: 'clock', b: h.title || h.url, s: hostOf(h.url), url: h.url }); } }
-  return [...(num === null ? [] : [{ i: 'calc', b: '= ' + num.toLocaleString('ja-JP', { maximumFractionDigits: 10 }), s: '計算。選ぶと写します', copy: String(num) }]), ...(to ? [{ i: 'search', b: jump[2], s: to[0] + 'で探す', url: to[1] + encodeURIComponent(jump[2]) }] : []), first, ...out].slice(0, 10);
+  return [...(num === null ? [] : [{ i: 'calc', b: '= ' + num.toLocaleString('ja-JP', { maximumFractionDigits: 10 }), s: '計算。選ぶと写します', copy: String(num) }]), ...(to ? [{ i: 'search', b: jump[2], s: to[0] + 'で探す', url: to[1] + encodeURIComponent(jump[2]) }] : []), first, ...(con ? [{ i: 'calc', b: `= ${con.v.toLocaleString('ja-JP', { maximumFractionDigits: 6 })} ${con.u}`, s: '換算。選ぶと写します', copy: String(con.v) }] : []), ...out].slice(0, 10);
 }
 function omni(box, { all = false, done = () => {} } = {}) {
   const inp = box.querySelector('input'), list = box.querySelector('.sug'); let items = [], sel = 0;
@@ -248,7 +251,7 @@ const kindNames = l => l.map(k => KINDS[k][1]).join('と'), wordOf = (k, v) => k
 const setPerm = (h, k, v) => { const o = Object.hasOwn(S.perm, h) ? S.perm[h] : {}; if (v === 'follow') delete o[k]; else o[k] = v; if (Object.keys(o).length) S.perm[h] = o; else delete S.perm[h]; };
 const allOf = k => S.permAll[k] || DEFS[k];
 const permSel = (h, k) => { const now = h ? (Object.hasOwn(S.perm, h) && S.perm[h][k]) || 'follow' : allOf(k), o = h ? [['follow', `全体: ${wordOf(k, allOf(k))}`], ['allow', wordOf(k, 'allow')], ['deny', wordOf(k, 'deny')]] : (ASKS.includes(k) ? ['ask', 'deny'] : ['allow', 'deny']).map(v => [v, wordOf(k, v)]); return `<select data-perm="${esc(h)}|${k}" aria-label="${KINDS[k][1]}" class="${now === 'deny' ? 'no' : now === 'allow' && h ? 'yes' : ''}">${o.map(([v, l]) => `<option value="${v}" ${v === now ? 'selected' : ''}>${l}</option>`).join('')}</select>`; };
-const sitePerm = h => `<h2 style="margin-top:16px">このサイトに教える情報</h2><div class="perms">${Object.keys(KINDS).map(k => `<div>${icon(KINDS[k][0])}<span>${KINDS[k][1]}</span>${permSel(h, k)}</div>`).join('')}</div><button class="mi" data-do="privacy">${icon('person')}全体の設定と記録を見る</button>`;
+const sitePerm = h => `<h2 style="margin-top:16px">このサイトに教える情報</h2><div class="perms">${Object.keys(KINDS).map(k => `<div>${icon(KINDS[k][0])}<span>${KINDS[k][1]}</span>${permSel(h, k)}</div>`).join('')}</div><button class="mi" data-do="privacy">${icon('person')}全体の設定と記録を見る</button>${S.hide[hostOf('http://' + h)]?.length ? `<button class="mi" data-do="unhide">${icon('erase')}隠した部品を1つ戻す</button><button class="mi" data-do="unhide:all">${icon('reload')}隠した${S.hide[hostOf('http://' + h)].length}件をすべて戻す</button>` : ''}`;
 /* ===== あとで読む、束、集中、QR、控え ===== */
 // 本文は大きくなるので、設定とは別の入れ物（IndexedDB）に置く
 const reads = (op, v) => new Promise((ok, ng) => { const o = indexedDB.open('ground-reads', 1); o.onupgradeneeded = () => o.result.createObjectStore('r', { keyPath: 'id' }); o.onerror = () => ng(o.error); o.onsuccess = () => { const db = o.result, x = db.transaction('r', /put|delete/.test(op) ? 'readwrite' : 'readonly'), q = x.objectStore('r')[op](...(v === undefined ? [] : [v])); x.oncomplete = () => { db.close(); ok(q.result); }; x.onerror = x.onabort = () => { db.close(); ng(x.error); }; }; });
@@ -289,7 +292,50 @@ function restore(txt) {
   if (!focusOn() && !S.focus.sites.length) S.focus.sites = focusSites(arr(b.focusSites).filter(x => typeof x === 'string').join('\n')); save(); return [m.length, n.length, s.length];
 }
 function byTime() { if (!S.lookAuto) return; const h = new Date().getHours(), l = h >= 5 && h < 16 ? 'strata' : h >= 16 && h < 19 ? 'dusk' : 'contour'; if (l !== S.look) { S.look = l; render(); } }
-setInterval(byTime, 60000);
+setInterval(() => { byTime(); paintWarm(); }, 60000);
+
+/* ===== 線、隠した部品、見張り、休む、振り返り ===== */
+const lineKey = u => (u || '').split('#')[0]; let lineGo = null;
+const LINE_CSS = '::highlight(ground-a){background-color:#F6D27A;color:#2B1C16}::highlight(ground-b){background-color:#F0B49A;color:#2B1C16}::highlight(ground-c){background-color:#A9D3CC;color:#2B1C16}';
+async function paintLines(t, fresh) {
+  const v = view(t), k = lineKey(t.url), p = t.space !== 'private' && Object.hasOwn(S.lines, k) ? S.lines[k] : null; if (!v || (!p && !t.lined)) return; t.lined = !!p; const list = p ? p.l : [], jump = list.some(x => x.id === lineGo) ? lineGo : null;
+  if (DEMO) { pageMarks('paint', v.querySelector('.pg') || v, { list, go: jump }); if (jump) lineGo = null; return; }
+  try { if (fresh) await v.insertCSS(LINE_CSS); else if (p && !t.lineCss) await v.insertCSS(LINE_CSS); t.lineCss = true; } catch {}
+  // 本文があとから現れるページのため、見つからなければ少し待ってもう一度探す
+  for (const wait of [0, 900, 2500]) { if (wait) await new Promise(r => setTimeout(r, wait)); if (lineKey(t.url) !== k || !view(t)) return; const n = await host.call('page.marks', t.wc, list, jump).catch(() => 0); if (n >= list.length) break; } if (jump) lineGo = null;
+}
+async function paintHide(t) { const v = view(t); if (!v || DEMO) return; const l = t.space !== 'private' && S.hide[hostOf(t.url)] || []; try { if (t.hideKey) { const k = t.hideKey; t.hideKey = null; await v.removeInsertedCSS(k); } if (l.length) t.hideKey = await v.insertCSS(l.map(x => x.q + '{display:none!important}').join('\n')); } catch {} }
+const linesHtml = () => { const ks = Object.keys(S.lines).sort((a, b) => S.lines[b].l.at(-1).t - S.lines[a].l.at(-1).t); return `<h2>線を引いたところ</h2><p>${ks.length ? '文を押すと、ページのその場所が開きます。左の色を押すと色が変わります。' : 'まだありません。ページの文字を選んで、右クリックから「線を引く」を選ぶと、ここに集まります。'}この端末にだけ残ります。</p>${ks.map(k => `<section class="lset"><header><div><b>${esc(S.lines[k].title || hostOf(k))}</b><small>${esc(hostOf(k))}</small></div>${ib('copy', 'まとめて写す', 'linecopy:' + esc(k))}</header>${S.lines[k].l.map(x => `<div class="lq ${x.c}"><button class="lc" data-do="markc:${x.id}" data-u="${esc(k)}" aria-label="色を変える"></button><button class="lt" data-do="linego:${x.id}" data-u="${esc(k)}">${esc(x.s.replace(/\s+/g, ' ').slice(0, 300))}</button><button class="ib" data-do="linedel:${x.id}" data-u="${esc(k)}" aria-label="消す">${icon('trash')}</button></div>`).join('')}</section>`).join('')}`; };
+// 見張り。Groundを開いている間だけ、自分で選んだページを見に行く
+async function look(w) {
+  w.at = Date.now(); try { const r = await host.call('watch.get', 'persist:space-' + w.space, w.url, w.marks); if (r.chars < 60) throw 0; w.err = false; if (r.added.length || r.gone) { w.news = { t: Date.now(), added: r.added, gone: r.gone }; w.marks = r.marks; save(); return true; } } catch { w.err = true; } save(); return false;
+}
+let looking = false; if (host) setInterval(async () => { if (looking || !navigator.onLine) return; looking = true; for (const w of [...S.watch]) if (Date.now() - w.at >= w.every * 6e4 && S.watch.includes(w) && await look(w)) { host.call('watch.tell', w.id, w.title); toast(`変わりました: ${w.title}`); if (sheetNow === 'watch') again(); } looking = false; }, 60000);
+const watchHtml = () => `<h2>見張り</h2><p>選んだページの文字が変わったら知らせます。Groundを開いている間だけ確かめます。</p>${DEMO ? '<p>体験版では見本を表示しています。</p>' : cur()?.url && S.space !== 'private' ? `<div class="acts"><button class="btn" data-do="watchadd">${icon('plus')}いまのページを見張る</button></div>` : ''}${S.watch.map(w => `<div class="wrow ${w.news ? 'new' : ''}"><div class="row"><div><b>${esc(w.title)}</b><small>${esc(hostOf(w.url))}　${w.err ? '確かめられませんでした' : '確かめた時刻'} ${when(w.at)}</small></div><select data-every="${w.id}" aria-label="確かめる間隔">${[[30, '30分ごと'], [60, '1時間ごと'], [360, '6時間ごと'], [1440, '1日ごと']].map(([v, l]) => `<option value="${v}" ${v === w.every ? 'selected' : ''}>${l}</option>`).join('')}</select><button class="btn q" data-do="watchopen:${w.id}">開く</button><button class="btn q" data-do="watchnow:${w.id}">いま確かめる</button>${ib('trash', 'やめる', 'watchdel:' + w.id)}</div>${w.news ? `<div class="wnew"><small>${when(w.news.t)} に変わりました</small>${w.news.added.map(x => `<p>${esc(x)}</p>`).join('') || `<p>${w.news.gone}か所の文字が消えました</p>`}</div>` : ''}</div>`).join('')}`;
+/* 休む */
+const TONES = {
+  wave: ['波', '#7FA6A3', '<rect width="200" height="110" fill="#EAD9BC"/><circle cx="150" cy="38" r="15" fill="#C4693F"/><path fill="#7FA6A3" d="M0 56q25-9 50 0t50 0 50 0 50 0v54H0z"/><path fill="#4F7F80" d="M0 74q25-10 50 0t50 0 50 0 50 0v36H0z"/><path fill="#2C5358" d="M0 94q25-9 50 0t50 0 50 0 50 0v16H0z"/>'],
+  rain: ['雨', '#8C99A0', '<rect width="200" height="110" fill="#8B9A9E"/><path fill="#5F7075" d="M0 72 40 46l32 20 44-34 40 30 44-18v66H0z"/><path fill="#3B4A4C" d="M0 92 50 74l52 14 46-16 52 14v24H0z"/><path stroke="#E9EEEA" stroke-opacity=".7" stroke-width="1.600" stroke-linecap="round" d="M22 10l-5 16M52 26l-5 16M80 6l-5 16M108 22l-5 16M136 8l-5 16M168 24l-5 16M190 6l-5 16M34 54l-5 16M70 48l-5 16M122 52l-5 16M154 50l-5 16M184 58l-5 16"/>'],
+  fire: ['焚き火', '#C4693F', '<rect width="200" height="110" fill="#33241F"/><circle cx="100" cy="70" r="44" fill="#5A3324"/><path fill="#B5502A" d="M100 20c5 18 27 25 27 48a27 24 0 0 1-54 0c0-14 9-17 11-28 7 5 8 9 9 14 6-9 9-20 7-34z"/><path fill="#E3A44A" d="M101 48c3 11 14 14 14 27a15 14 0 0 1-30 0c0-8 5-10 6-16 4 3 5 5 5 8 4-5 6-11 5-19z"/><path stroke="#8A5A3C" stroke-width="8" stroke-linecap="round" d="M68 98l64-10M68 88l64 10"/>'],
+  wind: ['風', '#C49045', '<rect width="200" height="110" fill="#F0DFBF"/><path fill="#D9B06A" d="M0 74q50-22 100-4t100-6v46H0z"/><path fill="#B9853C" d="M0 94q60-16 110-4t90-6v26H0z"/><path fill="none" stroke="#8E6A48" stroke-width="2" stroke-linecap="round" d="M18 34h84a10 10 0 1 0-10-10M40 48h112a9 9 0 1 1-9 9M100 34h52"/><path stroke="#6B4A2C" stroke-width="1.800" stroke-linecap="round" d="M34 92q4-14 14-20M42 94q3-12 12-17M150 90q4-13 13-18M158 92q3-10 10-14"/>'],
+};
+const isNight = () => { const h = new Date().getHours(); return h >= 19 || h < 5; };
+function paintWarm() { const e = $('#warm'); e.hidden = !S.warm || (S.warmNight && !isNight()); e.style.background = ['', '#FFE3BE', '#FFCB93'][S.warm] || ''; }
+function toneChip() { const e = $('#tone'); e.hidden = !Sound.kind; if (Sound.kind) { e.innerHTML = `${icon('rest')}${TONES[Sound.kind][0]}の音　止める`; } }
+const restHtml = () => `<h2>休む</h2><h3 style="margin-top:14px">背景の音</h3><div class="tones">${Object.entries(TONES).map(([k, [n, , svg]]) => `<button data-do="tone:${k}" aria-pressed="${Sound.kind === k}"><svg viewBox="0 0 200 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${svg}</svg><span><b>${n}</b><small>${Sound.kind === k ? '流れています' : ''}</small></span></button>`).join('')}</div><label class="vol" for="vol">${icon('sound')}音の大きさ<input type="range" id="vol" min="5" max="100" value="${S.vol}"></label>
+  <h3>暖かい色</h3><p>画面全体を、夜の明かりに近い色にします。</p><div class="seg" role="group" aria-label="暖かい色" style="max-width:320px">${['切', '弱め', '強め'].map((l, i) => `<button data-do="warm:${i}" aria-pressed="${S.warm === i}">${l}</button>`).join('')}</div><div class="row" style="margin-top:8px"><div><b>夜だけにする</b><small>19時から翌朝5時まで</small></div><button class="sw" role="switch" aria-checked="${S.warmNight}" aria-label="夜だけにする" data-do="warmnight"></button></div>`;
+/* 振り返り */
+if (host) setInterval(async () => { const t = cur(); if (!S.timeOn || !t?.url || t.space === 'private' || t.error || !await host.call('here')) return; const d = S.time[day()] ||= {}, h = hostOf(t.url); d[h] = (d[h] || 0) + 15; const ks = Object.keys(S.time).sort(); while (ks.length > 28) delete S.time[ks.shift()]; save(); }, 15000);
+const dur = s => s < 60 ? '1分未満' : s < 3600 ? `${Math.round(s / 60)}分` : `${Math.floor(s / 3600)}時間${Math.round(s % 3600 / 60) ? Math.round(s % 3600 / 60) + '分' : ''}`;
+function weekHtml() {
+  const ds = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return [d, S.time[day(d)] || {}]; }), sum = {}; for (const [, o] of ds) for (const h in o) sum[h] = (sum[h] || 0) + o[h];
+  const all = Object.entries(sum).sort((a, b) => b[1] - a[1]), top = all.slice(0, 4).map(x => x[0]), total = all.reduce((a, x) => a + x[1], 0), rest = total - top.reduce((a, h) => a + sum[h], 0), tot = o => Object.values(o).reduce((a, b) => a + b, 0), mx = Math.max(...ds.map(x => tot(x[1])), 1), step = [600, 1800, 3600, 7200, 14400, 21600].find(s => mx / s <= 3.2) || 28800, H = Math.ceil(mx / step) * step;
+  const head = `<h2>振り返り</h2><p>この端末の中だけで数えます。どこにも送りません。「記録しない」スペースは数えません。</p>${DEMO ? '<p>下の時間は見本です。</p>' : ''}<div class="row"><div><b>見ていた時間を数える</b><small style="white-space:normal">Groundを前に出して使っている間だけ数えます。28日で消えます</small></div><button class="sw" role="switch" aria-checked="${S.timeOn}" aria-label="見ていた時間を数える" data-do="timeon"></button></div>`;
+  if (!total) return head + `<p>${S.timeOn ? '数え始めました。しばらく使うと、ここに地層が積もります。' : '上のスイッチを入れると、1週間のうちどこで時間を使ったかが見えます。'}</p>`;
+  const seg = (o, d) => { const l = [...top.map((h, i) => [h, o[h] || 0, i + 1]), ['そのほか', tot(o) - top.reduce((a, h) => a + (o[h] || 0), 0), 0]].filter(x => x[1] > 0); return l.map(([n, s, i]) => `<i class="s${i}" style="flex:${s} 0 0" title="${d.getMonth() + 1}月${d.getDate()}日　${esc(n)}　${dur(s)}"></i>`).reverse().join(''); };
+  return head + `<div class="big">${dur(total)}<small>　この7日間</small></div><div class="wk" role="img" aria-label="${ds.map(([d, o]) => `${d.getMonth() + 1}月${d.getDate()}日 ${dur(tot(o))}`).join('、')}"><div class="wg">${Array.from({ length: H / step + 1 }, (_, i) => `<span style="bottom:${i * step / H * 100}%">${i ? dur(i * step) : ''}</span>`).join('')}</div>${ds.map(([d, o]) => `<div class="wd"><div class="wb" style="height:calc((100% - 28px) * ${(tot(o) / H).toFixed(4)})">${seg(o, d)}</div><em>${day(d) === day() ? '今日' : '日月火水木金土'[d.getDay()]}</em></div>`).join('')}</div>
+  <div class="wl">${[...top.map((h, i) => [h, sum[h], i + 1]), ...(rest > 0 ? [[`そのほか ${all.length - 4}件`, rest, 0]] : [])].map(([n, s, i]) => `<div class="row"><i class="s${i}"></i><div><b>${esc(n)}</b></div><small>${dur(s)}</small></div>`).join('')}</div><div class="acts"><button class="btn q" data-do="timeclear">記録を消す</button></div>`;
+}
 
 const placeText = () => S.place ? S.place.name : '端末の位置';
 function privacyHtml() {
@@ -344,7 +390,7 @@ async function speak() {
 }
 function toolsPop(el) {
   const t = cur(), b = (i, l, d, on) => `<button data-do="${d}" ${on === undefined ? '' : `aria-pressed="${on}"`}>${icon(i)}<span>${l}</span></button>`;
-  pop(el, `<h2>このページの道具</h2><div class="tools">${b('doc', '読みやすい表示', 'reader', !!document.getElementById('r-' + t.id))}${b('split', pair() ? '並べるのをやめる' : '横に並べる', 'split', !!pair())}${b('contrast', '暗い表示', 'dark', isDark(t))}${b('note', 'メモを付ける', 'notenew:page')}${b('camera', '画面を撮る', 'shot')}${b('down', 'PDFに保存', 'pdf')}${b('pip', '動画を小窓に', 'pip')}${b(t.mute ? 'mute' : 'sound', t.mute ? '音を戻す' : '消音', 'mute', !!t.mute)}${b('tack', t.pin ? '固定を外す' : 'タブを固定', 'pin', !!t.pin)}${b('later', 'あとで読む', 'keep')}${b('qr', '電話へ渡す', 'qr')}${b('speed', '動画の速さ', 'speed')}</div><button class="mi" data-do="find">${icon('search')}ページ内を検索</button><button class="mi" data-do="forget">${icon('trash')}このサイトのデータを消す</button>`);
+  pop(el, `<h2>このページの道具</h2><div class="tools">${b('doc', '読みやすい表示', 'reader', !!document.getElementById('r-' + t.id))}${b('split', pair() ? '並べるのをやめる' : '横に並べる', 'split', !!pair())}${b('contrast', '暗い表示', 'dark', isDark(t))}${b('note', 'メモを付ける', 'notenew:page')}${b('camera', '画面を撮る', 'shot')}${b('down', 'PDFに保存', 'pdf')}${b('pip', '動画を小窓に', 'pip')}${b(t.mute ? 'mute' : 'sound', t.mute ? '音を戻す' : '消音', 'mute', !!t.mute)}${b('tack', t.pin ? '固定を外す' : 'タブを固定', 'pin', !!t.pin)}${b('later', 'あとで読む', 'keep')}${b('qr', '電話へ渡す', 'qr')}${b('speed', '動画の速さ', 'speed')}${b('pen', '線を引く', 'mark')}${b('erase', '部品を隠す', 'hide')}${b('eye', '見張る', 'watchadd')}</div><button class="mi" data-do="find">${icon('search')}ページ内を検索</button><button class="mi" data-do="forget">${icon('trash')}このサイトのデータを消す</button>`);
 }
 function splitPop() { const l = inSpace().filter(t => t !== cur() && t.url); if (!l.length) { toast('並べる相手のページを、もう1つのタブで開いてください'); return; } pop($('[data-do=tools]'), `<h2>どのページを並べますか</h2><p>右側に並びます。</p>${l.slice(0, 12).map(t => `<button class="mi" data-do="splitwith:${t.id}"><i class="dot" style="--c:${t.c}"></i><span class="cut">${esc(t.title || t.url)}</span></button>`).join('')}`); }
 function tabPop(el, t) { const m = (i, l, d) => `<button class="mi" data-do="${d}:${t.id}">${icon(i)}${l}</button>`; pop(el, `<h2 class="cut">${esc(t.url ? t.title || hostOf(t.url) : '新しいタブ')}</h2>${m('tack', t.pin ? '固定を外す' : 'タブを固定', 'pin')}${t.url ? m(t.mute ? 'sound' : 'mute', t.mute ? '音を戻す' : 'タブを消音', 'mute') + m('copy', 'タブを複製', 'dup') : ''}${t !== cur() && t.url && cur()?.url ? m('split', '横に並べる', 'splitwith') : ''}${m('close', 'ほかのタブを閉じる', 'others')}`); }
@@ -369,7 +415,7 @@ const looks = () => `<div class="looks">${Object.entries(LOOKS).map(([k, [n]]) =
 const mk = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 function menuPop(el) {
   const m = (i, l, d, k = '') => `<button class="mi" data-do="${d}">${icon(i)}${l}${k ? `<kbd>${k}</kbd>` : ''}</button>`;
-  pop(el, `<h2>景色</h2>${looks()}<h2>スペース</h2><div class="seg" style="margin-top:8px">${SPACES.map(([k, n]) => `<button data-do="space:${k}" aria-pressed="${k === S.space}">${n}</button>`).join('')}</div>${m('search', 'コマンドバー', 'palette', mk + 'K')}${m('shield', '保護の記録', 'guard')}${m('person', '教える情報', 'privacy')}${m('key', '金庫', 'vault')}${m('bookmark', 'ブックマーク', 'marks')}${m('clock', '履歴', 'history')}${m('later', 'あとで読む', 'reads')}${m('stack', 'タブの束', 'sets')}${m('focus', '集中する', 'focus')}${m('note', 'メモ', 'notes')}${m('down', 'ダウンロード', 'downloads')}${m('puzzle', '拡張機能', 'exts')}${m('sync', '同期', 'syncs')}${m('gear', '設定', 'settings')}${live.exts.some(x => x.on && x.popup) && S.space !== 'private' ? `<h2 style="margin-top:10px">使える拡張機能</h2>${live.exts.filter(x => x.on && x.popup).map(x => m('open', esc(x.name), 'extopen:' + x.uid)).join('')}` : ''}`);
+  pop(el, `<h2>景色</h2>${looks()}<h2>スペース</h2><div class="seg" style="margin-top:8px">${SPACES.map(([k, n]) => `<button data-do="space:${k}" aria-pressed="${k === S.space}">${n}</button>`).join('')}</div>${m('search', 'コマンドバー', 'palette', mk + 'K')}${m('shield', '保護の記録', 'guard')}${m('person', '教える情報', 'privacy')}${m('key', '金庫', 'vault')}${m('bookmark', 'ブックマーク', 'marks')}${m('clock', '履歴', 'history')}${m('later', 'あとで読む', 'reads')}${m('pen', '線を引いたところ', 'lines')}${m('eye', '見張り', 'watch')}${m('stack', 'タブの束', 'sets')}${m('focus', '集中する', 'focus')}${m('rest', '休む', 'rest')}${m('bars', '振り返り', 'week')}${m('note', 'メモ', 'notes')}${m('down', 'ダウンロード', 'downloads')}${m('puzzle', '拡張機能', 'exts')}${m('sync', '同期', 'syncs')}${m('gear', '設定', 'settings')}${live.exts.some(x => x.on && x.popup) && S.space !== 'private' ? `<h2 style="margin-top:10px">使える拡張機能</h2>${live.exts.filter(x => x.on && x.popup).map(x => m('open', esc(x.name), 'extopen:' + x.uid)).join('')}` : ''}`);
 }
 function sitePop(el) {
   const h = hostOf(cur().url), rel = S.relaxed.includes(h), n = live.log.filter(x => x.site === h);
@@ -383,11 +429,11 @@ async function fillPop(el) {
 }
 
 /* ===== 手元 ===== */
-const SHEETS = { vault: ['key', '金庫'], marks: ['bookmark', 'ブックマーク'], history: ['clock', '履歴'], reads: ['later', 'あとで読む'], sets: ['stack', 'タブの束'], notes: ['note', 'メモ'], downloads: ['down', 'ダウンロード'], guard: ['shield', '保護の記録'], privacy: ['person', '教える情報'], exts: ['puzzle', '拡張機能'], syncs: ['sync', '同期'], focus: ['focus', '集中する'], settings: ['gear', '設定'] };
+const SHEETS = { vault: ['key', '金庫'], marks: ['bookmark', 'ブックマーク'], history: ['clock', '履歴'], reads: ['later', 'あとで読む'], lines: ['pen', '線を引いたところ'], watch: ['eye', '見張り'], sets: ['stack', 'タブの束'], notes: ['note', 'メモ'], downloads: ['down', 'ダウンロード'], guard: ['shield', '保護の記録'], privacy: ['person', '教える情報'], exts: ['puzzle', '拡張機能'], syncs: ['sync', '同期'], focus: ['focus', '集中する'], rest: ['rest', '休む'], week: ['bars', '振り返り'], settings: ['gear', '設定'] };
 let sheetNow, sheetBack, vMode = '', vCode = '';
 async function sheet(k) {
   closePop(); if (!sheetNow) sheetBack = document.activeElement; sheetNow = k; $('#veil').hidden = false; const el = $('#sheet');
-  const html = await ({ vault: vaultHtml, marks: marksHtml, history: historyHtml, reads: readsHtml, sets: setsHtml, focus: focusHtml, notes: notesHtml, downloads: downloadsHtml, guard: guardHtml, privacy: privacyHtml, exts: extsHtml, syncs: syncHtml, settings: settingsHtml })[k](); if (sheetNow !== k) return;
+  const html = await ({ vault: vaultHtml, marks: marksHtml, history: historyHtml, reads: readsHtml, lines: linesHtml, watch: watchHtml, rest: restHtml, week: weekHtml, sets: setsHtml, focus: focusHtml, notes: notesHtml, downloads: downloadsHtml, guard: guardHtml, privacy: privacyHtml, exts: extsHtml, syncs: syncHtml, settings: settingsHtml })[k](); if (sheetNow !== k) return;
   const keep = el.dataset.k === k && !el.hidden ? el.querySelector('.body')?.scrollTop : 0; el.dataset.k = k;
   el.innerHTML = `<button class="ib cx" data-do="closesheet" aria-label="閉じる">${icon('close')}</button><nav aria-label="手元">${Object.entries(SHEETS).map(([n, [i, l]]) => `<button data-do="${n}" aria-current="${n === k}">${icon(i)}${l}</button>`).join('')}</nav><div class="body">${html}</div>`; el.hidden = false; el.querySelector('.body').scrollTop = keep;
   (el.querySelector('.body form input') || el.querySelector('nav [aria-current=true]')).focus({ preventScroll: true });
@@ -496,7 +542,7 @@ async function act(cmd, el) {
       if (c === 'space') setSpace(a); else if (c === 'tile') go(toUrl(S.tiles[a][2])); else { S[c] = a; if (c === 'look') S.lookAuto = false; render(); again(); syncSoon(); } break;
     case 'space1': case 'space2': case 'space3': setSpace(SPACES[c[5] - 1][0]); break;
     case 'notes': case 'downloads': noteId = null; sheet(c); break;
-    case 'vault': case 'marks': case 'history': case 'guard': case 'privacy': case 'reads': case 'sets': case 'focus': case 'exts': case 'syncs': case 'settings': vMode = ''; extAsk = null; syShow = ''; sheet(c); break;
+    case 'vault': case 'marks': case 'history': case 'guard': case 'privacy': case 'reads': case 'lines': case 'watch': case 'rest': case 'week': case 'sets': case 'focus': case 'exts': case 'syncs': case 'settings': vMode = ''; extAsk = null; syShow = ''; sheet(c); break;
     case 'closesheet': closeSheet(); break;
     case 'palette': openPalette(); break;
     case 'address': (cur()?.url ? $('#addr') : $('#q'))?.focus(); break;
@@ -530,6 +576,28 @@ async function act(cmd, el) {
     case 'delmark': S.dead[S.marks[a].url] = Date.now(); S.marks.splice(a, 1); syncSoon(); save(); again(); break;
     case 'refno': delete $('#ask').dataset.ref; $('#ask').hidden = true; break;
     case 'refopen': { let ok = false; try { ok = await host.call('refused.open', a); } catch {} delete $('#ask').dataset.ref; $('#ask').hidden = true; toast(ok ? '普段のブラウザで開きました' : '普段のブラウザを開けませんでした'); break; }
+    case 'mark': case 'markc': {
+      if (c === 'markc') { const l = S.lines[el.dataset.u]?.l.find(x => x.id === a); if (l) { l.c = { a: 'b', b: 'c', c: 'a' }[l.c]; save(); again(); S.tabs.forEach(t => lineKey(t.url) === el.dataset.u && paintLines(t)); } break; }
+      if (!page()) break; const t = cur(); if (t.space === 'private') { toast('「記録しない」スペースのページには残しません'); break; }
+      const q = DEMO ? pageMarks('pick', view(t).querySelector('.pg') || view(t)) : await host.call('page.mark', t.wc).catch(() => null); if (!q) { toast('先に、線を引きたい文字を選んでください'); break; } if (q.long) { toast('一度に引けるのは3000字までです'); break; }
+      const k = lineKey(t.url), p = S.lines[k] ||= { title: t.title, l: [] }; p.title = t.title; if (!p.l.some(x => x.s === q.s && x.pre === q.pre)) p.l.push({ id: uid(), ...q, c: 'a', t: Date.now() }); save(); await paintLines(t); toast('線を引きました。次に開いたときも残ります'); break;
+    }
+    case 'linego': { const k = el.dataset.u; closeSheet(); const t = S.tabs.find(x => x.space === S.space && lineKey(x.url) === k); lineGo = a; if (t) { select(t.id); if (view(t) && !t.loading) paintLines(t, true); } else go(k, { fresh: !!cur()?.url }); if (DEMO) paintLines(cur(), true); break; }
+    case 'linedel': { const k = el.dataset.u, p = S.lines[k]; if (!p) break; p.l = p.l.filter(x => x.id !== a); if (!p.l.length) delete S.lines[k]; save(); again(); S.tabs.forEach(t => lineKey(t.url) === k && paintLines(t)); break; }
+    case 'linecopy': { const p = S.lines[a]; if (p) await copy(p.l.map(x => x.s).join('\n\n') + `\n\n${p.title}\n${a}`); break; }
+    case 'hide': { if (!page() || !desk()) break; const t = cur(), h = hostOf(t.url); if (t.space === 'private') { toast('「記録しない」スペースでは使えません'); break; } view(t).focus(); const r = await host.call('page.hide', t.wc).catch(() => null); if (!r || hostOf(t.url) !== h) break; (S.hide[h] ||= []).push(r); save(); S.tabs.forEach(x => hostOf(x.url) === h && paintHide(x)); toast('隠しました。盾のボタンから戻せます'); break; }
+    case 'unhide': { const h = hostOf(cur()?.url || ''); if (!S.hide[h]) break; a === 'all' ? S.hide[h] = [] : S.hide[h].pop(); if (!S.hide[h].length) delete S.hide[h]; save(); S.tabs.forEach(x => hostOf(x.url) === h && paintHide(x)); toast('戻しました'); break; }
+    case 'watchadd': { if (!page() || !desk()) break; const t = cur(); if (t.space === 'private') { toast('「記録しない」スペースのページは見張れません'); break; } if (S.watch.some(w => w.url === t.url)) { sheet('watch'); break; } if (S.watch.length >= 20) { toast('見張れるのは20ページまでです'); break; }
+      let r; try { r = await host.call('watch.get', 'persist:space-' + t.space, t.url, null); } catch { toast('このページは見張れませんでした'); break; } if (r.chars < 60) { toast('文字をあとから組み立てるページなので、見張れません'); break; }
+      S.watch.unshift({ id: uid(), url: t.url, title: t.title, space: t.space, every: 60, at: Date.now(), marks: r.marks, news: null }); save(); await sheet('watch'); toast('見張りを始めました'); break; }
+    case 'watchnow': { const w = S.watch.find(x => x.id === a); if (w) { el.disabled = true; await look(w); again(); toast(w.err ? '確かめられませんでした' : w.news ? '変わっています' : '変わっていません'); } break; }
+    case 'watchopen': { const w = S.watch.find(x => x.id === a); if (!w) break; closeSheet(); w.news = null; save(); if (S.space !== w.space) setSpace(w.space); go(w.url, { fresh: !!cur()?.url }); break; }
+    case 'watchdel': S.watch = S.watch.filter(x => x.id !== a); save(); again(); break;
+    case 'timeon': S.timeOn = !S.timeOn; save(); again(); break;
+    case 'timeclear': S.time = {}; save(); again(); break;
+    case 'tone': if (!a || Sound.kind === a) Sound.stop(); else { Sound.volume = S.vol / 100; Sound.play(a); } toneChip(); again(); break;
+    case 'warm': S.warm = +a; paintWarm(); save(); again(); break;
+    case 'warmnight': S.warmNight = !S.warmNight; paintWarm(); save(); again(); break;
     case 'keep': { if (!page()) break; const t = cur(); if (t.space === 'private') { toast('「記録しない」スペースのページは残しません'); break; } const r = await article(t); if (!r) break; await reads('put', { id: t.url, url: t.url, title: r.title || t.title, blocks: r.blocks, t: Date.now() }); toast('あとで読むに入れました。電波がなくても読めます'); break; }
     case 'readopen': { const r = await reads('get', a); if (!r) break; closeSheet(); hush(); const e = $('#saved'); e.innerHTML = readerHtml(r, r.url, 'readclose', '閉じる'); e.style.setProperty('--rs', S.readSize + 'px'); e.hidden = false; e.scrollTop = 0; e.querySelector('button').focus(); break; }
     case 'readclose': hush(); $('#saved').hidden = true; $('#saved').innerHTML = ''; sheet('reads'); break;
@@ -565,7 +633,7 @@ async function act(cmd, el) {
     case 'dlcancel': case 'dlopen': case 'dlshow': if (!await host.call('dl.act', a, c.slice(2)) && c !== 'dlcancel') toast('ファイルが見つからないか、開けませんでした'); break;
     case 'dlforget': await host.call('dl.act', a, 'forget'); live.dl = live.dl.filter(d => d.id !== a); again(); break;
     case 'delhist': S.history.splice(a, 1); save(); again(); break;
-    case 'clearhist': S.history = []; save(); again(); break;
+    case 'clearhist': S.history = []; S.time = {}; save(); again(); break;
     case 'recmode': vMode = 'recover'; again(); break; case 'vadd': vMode = vMode === 'add' ? '' : 'add'; again(); break;
     case 'gen': { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_.!'; let s = ''; while (s.length < 20) { const b = crypto.getRandomValues(new Uint8Array(1))[0]; if (b < 256 - 256 % A.length) s += A[b % A.length]; } $('#a3').value = s; break; }
     case 'vdemo': await vault.add([{ title: '海辺の町の図書館', url: 'https://library.example', user: 'umibe-0142', pass: 'shiokaze-mihon-12' }, { title: '受信箱', url: 'https://mail.example', user: 'mihon', pass: 'mihon-no-kagi-34' }]); again(); toast('見本を入れました。図書館のページで鍵のボタンを試せます'); break;
@@ -602,7 +670,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#pop') && !popFrom?.contains(e.target)) closePop(); }, true);
 document.addEventListener('contextmenu', e => { const el = e.target.closest('.tab'), t = el && S.tabs.find(x => x.id === el.dataset.id); if (t) { e.preventDefault(); tabPop(el, t); } });
-document.addEventListener('input', e => { if (e.target.id !== 'note') return; const n = S.notes.find(x => x.id === noteId); if (n) { n.text = e.target.value; n.t = Date.now(); clearTimeout(noteT); noteT = setTimeout(save, 200); } });
+document.addEventListener('input', e => { if (e.target.id === 'vol') { S.vol = +e.target.value; Sound.volume = S.vol / 100; save(); return; } if (e.target.id !== 'note') return; const n = S.notes.find(x => x.id === noteId); if (n) { n.text = e.target.value; n.t = Date.now(); clearTimeout(noteT); noteT = setTimeout(save, 200); } });
 addEventListener('resize', () => { if (live.pair) render(); });
 document.addEventListener('auxclick', e => { const t = e.button === 1 && e.target.closest('.tab'); if (t) closeTab(t.dataset.id); });
 addEventListener('blur', () => { if (!DEMO) closePop(); });
@@ -624,6 +692,7 @@ function csv(t) { const rows = [[]]; let c = '', q = false; for (let i = 0; i < 
 document.addEventListener('change', async e => {
   const el = e.target;
   if (el.dataset.perm) { const [h, k] = el.dataset.perm.split('|'); if (h) { setPerm(h, k, el.value); if (el.value === 'follow') host?.call('perm.forget', h, k); } else if (el.value === DEFS[k]) delete S.permAll[k]; else S.permAll[k] = el.value; await syncHost(); save(); if (sheetNow === 'privacy') again(); else toast('変えました。ページを再読み込みすると反映されます'); }
+  if (el.dataset.every) { const w = S.watch.find(x => x.id === el.dataset.every); if (w) { w.every = +el.value; save(); } }
   if (el.dataset.place !== undefined) { if (el.value === 'own') placeOwn = true; else { placeOwn = false; S.place = el.value === 'os' ? null : { ...PLACES[el.value] }; await syncHost(); save(); } again(); }
   if (el.dataset.set) { S.set[el.dataset.set] = /^\d+$/.test(el.value) ? +el.value : el.value; await syncHost(); save(); }
   if (el.dataset.tile) { const [i, k] = el.dataset.tile.split(','); if (el.value.trim()) S.tiles[i][k] = el.value.trim(); render(); syncSoon(); }
@@ -676,7 +745,7 @@ if (DEMO) { // 体験版の自動施錠（デスクトップ版は本体側で�
 (async () => {
   if (host) { body.classList.add('native'); if (host.platform === 'darwin') body.classList.add('mac'); S.tabs.forEach(t => { t.sleep = !!t.url; }); const r = await syncHost(); live.trackers = r.trackers; live.osKey = r.osKey; live.lists = r.lists; live.update = r.update; live.device = r.device; }
   try { await document.fonts.load('500 12px "Noto Sans JP"'); } catch {}
-  Scenes.init(); byTime(); if (focusOn()) tickFocus(); setSpace(SPACES.some(s => s[0] === S.space) ? S.space : 'work');
+  Scenes.init(); byTime(); paintWarm(); if (focusOn()) tickFocus(); setSpace(SPACES.some(s => s[0] === S.space) ? S.space : 'work');
   if (host) { live.exts = await host.call('ext.list'); live.sync = await host.call('sync.status'); if (live.sync.on) syncNow(); setInterval(() => { if (live.sync?.on) syncNow(); }, 6e4); }
 })();
 }
