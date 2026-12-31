@@ -94,6 +94,28 @@ const Scenes = (() => {
       L.map((l, i) => `<g class="ly" style="--d:${i}">${i === 3 ? `<path d="${trees}" fill="#262233"/>` : ''}<path d="${area(l.f)}" fill="url(#da${i})"/>${i === 0 ? `<path d="${line(l.f)}" fill="none" stroke="url(#rim)" stroke-width="2"/>` : ''}${i < 3 ? `<path d="${area(l.f)}" fill="url(#mi${i})"/>` : ''}</g>`).join(''));
   }
 
+  /* ---- 海辺 ---- 朝の海。切り絵のように波を重ねる */
+  function sea() {
+    const r = rng(33), HOR = 592, tallView = innerWidth / innerHeight < .8, SX = tallView ? 797 : 1120, BX = tallView ? 628 : 336; // 縦長の画面では、見える幅に日と舟を寄せる
+    // 先が立ち、後ろがなだらかな波
+    const swell = (y, a, len, ph) => x => { const u = (x / len + ph) % 1, v = (u + 1) % 1, k = v < .62 ? v / .62 : 1 - (v - .62) / .38, s = k * k * (3 - 2 * k); return y - a * s + Math.sin(x / 233 + ph * 9) * a * .35 + Math.sin(x / 97 + ph * 5) * a * .12; };
+    const L = [
+      { c: ['#74A6A6', '#5F969A'], f: swell(646, 9, 236, .1) }, { c: ['#528D95', '#417C87'], f: swell(694, 14, 318, .52) }, { c: ['#386F7B', '#2C5F6C'], f: swell(752, 20, 412, .2) }, { c: ['#24525F', '#1B4451'], f: swell(816, 26, 540, .7) }, { c: ['#153642', '#102B35'], f: swell(868, 20, 690, .35) },
+    ];
+    const isle = (x, w, h, c, bumps) => { let d = `M${x} ${HOR + 1}`; for (let i = 0; i <= 40; i++) { const t = i / 40; d += `L${(x + t * w).toFixed(1)} ${(HOR - h * Math.sin(t * Math.PI) ** .8 * (.7 + .3 * Math.sin(t * bumps + 1))).toFixed(1)}`; } return `<path d="${d}V${HOR + 1}Z" fill="${c}"/>`; };
+    let glint = ''; for (let k = 0; k < 26; k++) { const y = HOR + 5 + k * 2.1 + r() * 2, w = (8 + r() * 30) * (1 + k / 18), x = SX + (r() - .5) * (26 + k * 3.4); glint += `M${(x - w).toFixed(1)} ${y.toFixed(1)}h${(w * 2).toFixed(1)}`; }
+    let far = ''; for (let k = 0; k < 40; k++) { const y = HOR + 4 + r() ** 1.4 * 46, w = 12 + r() * 60; far += `M${(r() * W - w).toFixed(1)} ${y.toFixed(1)}h${w.toFixed(1)}`; }
+    const gull = (x, y, s) => `M${x - 13 * s} ${y - 3 * s}q${7 * s} ${-6 * s} ${13 * s} ${3 * s}q${6 * s} ${-9 * s} ${13 * s} ${-5 * s}`;
+    let cl = ''; [[250, 420, 300, 9], [1180, 372, 330, 8], [760, 470, 380, 7], [1330, 456, 230, 6]].forEach(([x, y, w, h], i) => { cl += `<path class="cl" style="--c:${i}" d="M${x - w} ${y}C${x - w * .5} ${y - h} ${x - w * .2} ${y - h * 1.7} ${x} ${y - h * 1.5}S${x + w * .6} ${y - h * .4} ${x + w} ${y}C${x + w * .5} ${y + h * .5} ${x - w * .5} ${y + h * .6} ${x - w} ${y}Z" fill="#fff" fill-opacity="${.38 + i % 2 * .1}"/>`; });
+    const defs = grad('ssky', [[0, '#CFE0E0'], [.3, '#DFE9E4'], [.5, '#F3EBD8'], [.66, '#F8DFC2']]) + grad('ssea', [[0, '#B9D0CA'], [1, '#86B2B1']]) + L.map((l, i) => grad('se' + i, [[0, l.c[0]], [.55, l.c[1]]])).join('') + L.map((l, i) => `<clipPath id="so${i}"><path d="${area(l.f)}"/></clipPath>`).join('') + '<radialGradient id="shalo"><stop offset="0" stop-color="#FBD0A6" stop-opacity=".85"/><stop offset=".4" stop-color="#FBDDBB" stop-opacity=".35"/><stop offset="1" stop-color="#FBDDBB" stop-opacity="0"/></radialGradient>';
+    const waves = L.map((l, i) => {
+      let inner = ''; for (let k = 1; k <= [2, 3, 4, 4, 2][i]; k++) { const off = k * (8 + i * 3.4); inner += `<path d="${line(x => l.f(x) + off + Math.sin(x / 61 + k * 2 + i) * 1.6, 16)}" fill="none" stroke="#E9F3EC" stroke-opacity="${(.24 - k * .035 - i * .012).toFixed(3)}" stroke-width="${k === 1 ? 1.8 : 1.1}" stroke-dasharray="${(90 + r() * 200) | 0} ${(30 + r() * 80) | 0} ${(30 + r() * 60) | 0} ${(40 + r() * 90) | 0}" stroke-linecap="round"/>`; }
+      if (i > 0 && i < 4) for (let k = 0; k < 46; k++) { const x = r() * (W + 80) - 40, y = l.f(x) + 3 + r() ** 2 * (16 + i * 6); inner += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(.7 + r() * 1.7).toFixed(1)}" fill="#F4F6EC" fill-opacity="${(.2 + r() * .35).toFixed(2)}"/>`; }
+      return `<g class="ly" style="--d:${i}"><path d="${area(l.f)}" fill="#0E2C36" fill-opacity=".13" transform="translate(0 -5)"/><path d="${area(l.f)}" fill="url(#se${i})"/><g clip-path="url(#so${i})">${inner}</g><path d="${line(l.f)}" fill="none" stroke="#F7F7EC" stroke-opacity="${[.6, .62, .55, .4, .26][i]}" stroke-width="${[1.6, 2.2, 2.6, 2.4, 1.6][i]}"/>${i === 0 ? '<g class="boat" transform="translate(' + BX + ' 640)"><path d="M-1 -56C-14 -38 -20 -22 -22 -9H-1Z" fill="#FFFBF0"/><path d="M2 -50C14 -34 19 -20 20 -9H2Z" fill="#E9A27C"/><path d="M-27 -5H27C23 4 17 7 10 7H-13C-20 7 -25 3 -27 -5Z" fill="#5A3A2E"/><path d="M.500 -59V-5" stroke="#5A3A2E" stroke-width="1.800"/></g>' : ''}</g>`;
+    }).join('');
+    return svg(`<defs>${defs}</defs><rect x="-60" width="1560" height="900" fill="url(#ssky)"/><circle cx="${SX}" cy="530" r="330" fill="url(#shalo)"/>${cl}<circle class="sun" cx="${SX}" cy="${tallView ? 588 : 532}" r="${tallView ? 36 : 46}" fill="#E48C64"/><path d="${gull(905, 330, 1)}${gull(960, 352, .7)}${gull(868, 362, .6)}${gull(420, 300, .8)}" fill="none" stroke="#3E5D63" stroke-opacity=".62" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>${tallView ? isle(400, 240, 44, '#B4CBC6', 7) + isle(520, 170, 26, '#9DBBB8', 9) + isle(880, 260, 40, '#A9C3BF', 6) : isle(-80, 420, 66, '#B4CBC6', 7) + isle(150, 330, 40, '#9DBBB8', 9) + isle(1240, 330, 54, '#A9C3BF', 6)}<rect x="-60" y="${HOR}" width="1560" height="320" fill="url(#ssea)"/><path d="${far}" stroke="#fff" stroke-opacity=".34" stroke-width="1.3" stroke-linecap="round"/><path d="${glint}" stroke="#F9C9A0" stroke-opacity=".8" stroke-width="1.7" stroke-linecap="round"/>${waves}`);
+  }
+
   /* ---- 等高線 ---- */
   const topo = { cell: 8 };
   function height(x, y) { // 0..144, 0..9 の仮想地形（標高 m）
@@ -164,7 +186,7 @@ const Scenes = (() => {
   let look, raf;
   function draw(next) {
     const el = document.getElementById('scene'); look = next;
-    if (look === 'contour') contours(el); else el.innerHTML = look === 'dusk' ? dusk() : strata();
+    if (look === 'contour') contours(el); else el.innerHTML = look === 'dusk' ? dusk() : look === 'sea' ? sea() : strata();
   }
   function init() {
     document.documentElement.style.setProperty('--grain', grain());

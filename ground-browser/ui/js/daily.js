@@ -2,7 +2,7 @@
 const Daily = (() => {
   const DAY = 864e5, MOODS = [['晴れやか', '#E3B04B'], ['おだやか', '#C98A3C'], ['ふつう', '#B65A35'], ['くもり', '#7C6A72'], ['しずむ', '#45616B']];
   const CITIES = { 'Asia/Tokyo': '東京', 'Asia/Seoul': 'ソウル', 'Asia/Shanghai': '上海', 'Asia/Taipei': '台北', 'Asia/Bangkok': 'バンコク', 'Asia/Singapore': 'シンガポール', 'Asia/Kolkata': 'デリー', 'Asia/Dubai': 'ドバイ', 'Europe/Istanbul': 'イスタンブール', 'Africa/Cairo': 'カイロ', 'Africa/Nairobi': 'ナイロビ', 'Europe/Paris': 'パリ', 'Europe/Berlin': 'ベルリン', 'Europe/Rome': 'ローマ', 'Europe/London': 'ロンドン', 'America/Sao_Paulo': 'サンパウロ', 'America/New_York': 'ニューヨーク', 'America/Chicago': 'シカゴ', 'America/Denver': 'デンバー', 'America/Los_Angeles': 'ロサンゼルス', 'Pacific/Honolulu': 'ホノルル', 'Pacific/Auckland': 'オークランド', 'Australia/Sydney': 'シドニー' };
-  const fresh = () => ({ part: 'diary', diary: {}, habits: [], clocks: ['Europe/London', 'America/New_York'], timer: null });
+  const fresh = () => ({ part: 'diary', diary: {}, habits: [], clocks: ['Europe/London', 'America/New_York'], decks: [], timer: null });
   const p2 = n => String(n).padStart(2, '0'), key = (d = new Date()) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, utc = k => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(k); if (!m) return NaN; const t = Date.UTC(+m[1], m[2] - 1, +m[3]); return new Date(t).toISOString().slice(0, 10) === k ? t : NaN; }, shift = (k, n) => new Date(utc(k) + n * DAY).toISOString().slice(0, 10);
   const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), say = (k, o = { month: 'long', day: 'numeric', weekday: 'short' }) => new Date(utc(k)).toLocaleDateString('ja-JP', { ...o, timeZone: 'UTC' });
   // きょうまでの連続。きょうの分がまだでも、きのうまでの続きは切らない
@@ -11,12 +11,13 @@ const Daily = (() => {
   const SYN = 29.530588853, NEW = Date.UTC(2000, 0, 6, 18, 14);
   function moon(t = Date.now()) { const age = (((t - NEW) / DAY) % SYN + SYN) % SYN, p = age / SYN, names = ['新月', '三日月', '上弦の月', '満ちていく月', '満月', '欠けていく月', '下弦の月', '細い月'], name = age < 1 || age > SYN - 1 ? names[0] : age < 6.4 ? names[1] : age < 8.4 ? names[2] : age < 13.7 ? names[3] : age < 15.9 ? names[4] : age < 21.1 ? names[5] : age < 23.1 ? names[6] : names[7]; return { age, p, name, full: t + ((SYN / 2 - age + SYN) % SYN) * DAY, dark: t + (SYN - age) * DAY }; }
   function clean(b) {
-    const o = { diary: {}, habits: [], clocks: [] }; if (!b || typeof b !== 'object') return o; const obj = x => x && typeof x === 'object' ? x : {}, arr = x => Array.isArray(x) ? x : [];
+    const o = { diary: {}, habits: [], clocks: [], decks: [] }; if (!b || typeof b !== 'object') return o; const obj = x => x && typeof x === 'object' ? x : {}, arr = x => Array.isArray(x) ? x : [];
     for (const [k, v] of Object.entries(obj(b.diary)).slice(0, 20000)) if (utc(k) && Number.isInteger(v?.m) && MOODS[v.m]) o.diary[k] = { m: v.m, s: typeof v.s === 'string' ? v.s.slice(0, 500) : '' };
-    o.habits = arr(b.habits).filter(h => typeof h?.s === 'string' && h.s.trim()).slice(0, 50).map(h => ({ s: h.s.trim().slice(0, 40), d: [...new Set(arr(h.d).filter(k => typeof k === 'string' && utc(k)))].slice(-4000) })); o.clocks = [...new Set(arr(b.clocks).filter(c => typeof c === 'string' && Object.hasOwn(CITIES, c)))]; return o;
+    o.habits = arr(b.habits).filter(h => typeof h?.s === 'string' && h.s.trim()).slice(0, 50).map(h => ({ s: h.s.trim().slice(0, 40), d: [...new Set(arr(h.d).filter(k => typeof k === 'string' && utc(k)))].slice(-4000) })); o.clocks = [...new Set(arr(b.clocks).filter(c => typeof c === 'string' && Object.hasOwn(CITIES, c)))];
+    o.decks = arr(b.decks).filter(d => typeof d?.name === 'string' && d.name.trim()).slice(0, 200).map(d => ({ name: d.name.trim().slice(0, 40), c: arr(d.c).filter(c => typeof c?.q === 'string' && typeof c.a === 'string' && c.q && c.a).slice(0, 5000).map(c => ({ q: c.q.slice(0, 200), a: c.a.slice(0, 400), b: Number.isInteger(c.b) && c.b >= 0 && c.b < 6 ? c.b : 0, due: typeof c.due === 'string' && utc(c.due) ? c.due : key() })) })); return o;
   }
   // 控えを足す。いまあるものは書き換えない
-  function merge(my, b, uid) { const o = clean(b); let n = 0; for (const [k, v] of Object.entries(o.diary)) if (!my.diary[k]) { my.diary[k] = v; n++; } for (const h of o.habits) { const x = my.habits.find(y => y.s === h.s); if (x) { const all = [...new Set([...x.d, ...h.d])].sort(); if (all.length > x.d.length) { x.d = all; n++; } } else { my.habits.push({ id: uid(), ...h }); n++; } } for (const c of o.clocks) if (!my.clocks.includes(c)) { my.clocks.push(c); n++; } return n; }
+  function merge(my, b, uid) { const o = clean(b); let n = 0; for (const [k, v] of Object.entries(o.diary)) if (!my.diary[k]) { my.diary[k] = v; n++; } for (const h of o.habits) { const x = my.habits.find(y => y.s === h.s); if (x) { const all = [...new Set([...x.d, ...h.d])].sort(); if (all.length > x.d.length) { x.d = all; n++; } } else { my.habits.push({ id: uid(), ...h }); n++; } } for (const c of o.clocks) if (!my.clocks.includes(c)) { my.clocks.push(c); n++; } for (const d of o.decks) { let x = my.decks.find(y => y.name === d.name); if (!x) { my.decks.push(x = { id: uid(), name: d.name, c: [] }); n++; } const have = new Set(x.c.map(c => c.q + '\n' + c.a)), more = d.c.filter(c => !have.has(c.q + '\n' + c.a) && have.add(c.q + '\n' + c.a)); x.c.push(...more.map(c => ({ id: uid(), ...c }))); if (more.length && x.c.length > more.length) n++; } return n; }
 
   let ctx, draft = null, month = '', ac, rang = false; const D = () => ctx.S().daily;
   /* 日記。1日を1つの層にして積む */
@@ -61,7 +62,7 @@ const Daily = (() => {
   function chip() { if (ctx.phone) return; let e = document.getElementById('tpill'); if (!D().timer) return e?.remove(); if (!e) { e = document.createElement('div'); e.id = 'tpill'; document.body.append(e); e.innerHTML = pill(); } }
   const draw = () => { chip(); ctx.redraw(); };
   const ACT = {
-    part: a => { D().part = a; draft = null; ctx.save(); }, mood: a => { draft.m = +a; }, month: a => { const [y, m] = month.split('-').map(Number); month = new Date(Date.UTC(y, m - 1 + +a, 1)).toISOString().slice(0, 7); }, show: () => { D().part = 'clocks'; ctx.show(); return 1; },
+    part: a => { D().part = a; draft = null; if (typeof Say !== 'undefined') Say.stop(); ctx.save(); }, mood: a => { draft.m = +a; }, month: a => { const [y, m] = month.split('-').map(Number); month = new Date(Date.UTC(y, m - 1 + +a, 1)).toISOString().slice(0, 7); }, show: () => { D().part = 'clocks'; ctx.show(); return 1; },
     deldiary: a => { delete D().diary[a]; draft = null; ctx.save(); ctx.toast('消しました'); }, delhabit: a => { D().habits = D().habits.filter(h => h.id !== a); ctx.save(); ctx.toast('消しました'); }, tick: (a, k) => { const h = D().habits.find(x => x.id === a); if (!h) return; h.d = h.d.includes(k) ? h.d.filter(x => x !== k) : [...h.d, k].sort(); ctx.save(); },
     tgo: a => { go(+a); return 1; }, tstop: () => { D().timer = null; ctx.save(); }, delclock: a => { D().clocks = D().clocks.filter(z => z !== a); ctx.save(); },
   };
@@ -84,6 +85,11 @@ const Daily = (() => {
     };
     setInterval(beat, 500); document.addEventListener('visibilitychange', () => { if (!document.hidden) beat(); }); chip();
   }
-  return { fresh, init, html, pill, clean, merge, streak, moon, MOODS };
+  const copyOf = () => ({ diary: D().diary, habits: D().habits, clocks: D().clocks, decks: D().decks });
+  // 検索から、日記と単語帳を探す
+  function find(q) { const w = q.trim().toLowerCase(); if (!w) return []; const o = []; for (const k of Object.keys(D().diary).sort().reverse()) { if (o.length > 1) break; if (D().diary[k].s.toLowerCase().includes(w)) o.push({ i: 'leaf', b: D().diary[k].s.replace(/\s+/g, ' '), s: `日記　${say(k)}`, to: 'diary:' + k }); } let n = 0; for (const d of D().decks) for (const c of d.c) if (n < 2 && (c.q + '\n' + c.a).toLowerCase().includes(w)) { n++; o.push({ i: 'cap', b: `${c.q}　${c.a}`, s: `単語帳　${d.name}`, to: 'cards:' + d.id }); } return o; }
+  function open(part, x) { D().part = part; if (part === 'diary') { draft = { k: x, m: 2, s: '', ...D().diary[x] }; month = x.slice(0, 7); } if (part === 'cards') Cards.go(x); ctx.show(); }
+  const add = (k, part, act, form) => { PARTS[k] = part; Object.assign(ACT, act); Object.assign(FORM, form); };
+  return { add, find, open, copyOf, esc, key, shift, data: () => D(), uid: () => ctx.uid(), save: () => ctx.save(), draw: () => draw(), toast: t => ctx.toast(t), fresh, init, html, pill, clean, merge, streak, moon, MOODS };
 })();
 if (typeof module !== 'undefined') module.exports = { Daily };
