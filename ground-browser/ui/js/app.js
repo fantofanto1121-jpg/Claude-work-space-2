@@ -219,7 +219,7 @@ function renderBar() {
   const a = $('#addr'); a.addEventListener('focus', () => { a.value = t.url; a.select(); }); a.addEventListener('blur', () => setTimeout(renderBar, 150));
 }
 function renderHome() {
-  const L = S.look, pos = body.dataset.tabs, tiles = `<div class="tiles">${S.tiles.map((t, i) => `<button class="tile" data-do="tile:${i}"><span class="k">${icon(t[0])}</span>${esc(t[1])}</button>`).join('')}</div>`, w = fmt(week());
+  const L = S.look, pos = body.dataset.tabs, tiles = `<div class="tiles">${S.tiles.map((t, i) => `<button class="tile" data-do="tile:${i}"><span class="k">${art(t[0])}</span>${esc(t[1])}</button>`).join('')}</div>`, w = fmt(week());
   const head = pos === 'bottom' ? `<div class="head">${L === 'contour' ? `<span class="brand">${logo}<span class="wm">Ground</span></span>` : '<span class="brand"></span>'}${SPACES.slice(0, 3).map(([k, n]) => `<button class="sp" data-do="space:${k}" aria-pressed="${k === S.space}">${n}</button>`).join('')}${ib('menu', 'メニュー', 'menu')}</div>` : '';
   const f = ph => `<div class="find">${field('q', ph)}</div>`, hr = new Date().getHours();
   $('#home').innerHTML = head + (L === 'strata'
