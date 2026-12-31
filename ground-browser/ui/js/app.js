@@ -11,11 +11,12 @@ const fmt = n => n.toLocaleString('ja-JP');
 const LOOKS = { strata: ['地層', 'top'], dusk: ['夕暮れ', 'left'], contour: ['等高線', 'bottom'] };
 const COLORS = ['#A9502F', '#6F7F5C', '#C49045', '#5B4038', '#5C7F8A', '#9A6B7C'];
 const ENGINES = { duckduckgo: ['DuckDuckGo', 'https://duckduckgo.com/?q='], google: ['Google', 'https://www.google.com/search?q='], bing: ['Bing', 'https://www.bing.com/search?q='], yahoo: ['Yahoo! JAPAN', 'https://search.yahoo.co.jp/search?p='] };
+const JUMPS = { w: ['Wikipedia', 'https://ja.wikipedia.org/w/index.php?search='], yt: ['YouTube', 'https://www.youtube.com/results?search_query='], map: ['OpenStreetMap', 'https://www.openstreetmap.org/search?query='], tr: ['Google翻訳', 'https://translate.google.com/?sl=auto&tl=ja&op=translate&text='], d: ['コトバンク', 'https://kotobank.jp/search?q='] };
 const TILES = [['mail', 'メール', 'https://mail.google.com/', 'https://mail.example/'], ['calendar', '予定表', 'https://calendar.google.com/', 'https://calendar.example/'], ['pin', '地図', 'https://www.openstreetmap.org/', 'https://route.example/'], ['doc', '資料', 'https://drive.google.com/', 'https://memo.example/'], ['cap', '学習', 'https://ja.wikipedia.org/', 'https://memo.example/'], ['book', '読みもの', 'https://www.aozora.gr.jp/', 'https://library.example/']];
 const SPACES = [['work', '仕事'], ['school', '学校'], ['hobby', '趣味'], ['private', '記録しない']];
 const newTab = (space, url = '', title = '') => ({ id: uid(), space, url, title, c: COLORS[Math.floor(Math.random() * COLORS.length)], used: Date.now(), sleep: false, hist: url ? [url] : [], at: 0 });
 function fresh() {
-  const s = { v: 1, look: 'strata', pos: 'auto', wide: false, space: 'work', tabs: [], active: {}, marks: [], history: [], counts: {}, relaxed: [], httpOk: [], notes: [], dark: [], readSize: 19, permAll: {}, perm: {}, place: null, asked: [], tiles: TILES.map(t => [t[0], t[1], DEMO ? t[3] : t[2]]), set: { engine: 'duckduckgo', block: true, sleepMin: 30, memMB: 2048, doh: 'os', autolock: 5, danger: true, update: 'install', syncPw: true }, dead: {}, prefsT: 0, dangerOk: [] };
+  const s = { v: 1, look: 'strata', pos: 'auto', wide: false, space: 'work', tabs: [], active: {}, marks: [], history: [], counts: {}, relaxed: [], httpOk: [], notes: [], dark: [], readSize: 19, permAll: {}, perm: {}, place: null, asked: [], sets: [], focus: { sites: [], min: 25, from: 0, until: 0 }, lookAuto: false, lookKept: 'strata', tiles: TILES.map(t => [t[0], t[1], DEMO ? t[3] : t[2]]), set: { engine: 'duckduckgo', block: true, sleepMin: 30, memMB: 2048, doh: 'os', autolock: 5, danger: true, update: 'install', syncPw: true }, dead: {}, prefsT: 0, dangerOk: [] };
   const t = newTab('work'); t.c = COLORS[0]; s.tabs.push(t); s.active.work = t.id;
   if (DEMO) {
     [['https://library.example/', '海辺の町の図書館', 1], ['https://memo.example/', '研究メモ', 2], ['https://route.example/', '駅から会場まで', 3]].forEach(([u, n, c]) => { const x = newTab('work', u, n); x.c = COLORS[c]; s.tabs.push(x); });
@@ -29,7 +30,8 @@ function fresh() {
 const KEY = 'ground-state-1'; let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch {}
 if (!S || S.v !== 1 || !S.tabs?.length) S = fresh();
-S.set = { ...fresh().set, ...S.set }; S.dead ||= {}; S.prefsT ||= 0; S.dangerOk ||= [];
+// 前の版の保存データに無い項目を補う
+S = { ...fresh(), ...S }; S.set = { ...fresh().set, ...S.set }; S.dead ||= {}; S.prefsT ||= 0; S.dangerOk ||= [];
 let saving; const save = () => { clearTimeout(saving); saving = setTimeout(saveNow, 150); };
 const saveNow = () => { const o = { ...S, tabs: S.tabs.filter(t => t.space !== 'private').map(({ id, space, url, title, c, used, hist, at, pin, mute }) => ({ id, space, url, title, c, used, pin, mute, hist: DEMO ? hist : [], at })), space: S.space === 'private' ? 'work' : S.space }; try { localStorage.setItem(KEY, JSON.stringify(o)); } catch {} };
 addEventListener('pagehide', saveNow);
@@ -40,7 +42,7 @@ const inSpace = () => S.tabs.filter(t => t.space === S.space);
 const view = t => t && document.getElementById('v-' + t.id);
 const week = () => { let n = 0; for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); n += S.counts[day(d)] || 0; } return n; };
 const toast = m => { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); };
-const syncHost = () => host?.call('config', { block: S.set.block, relaxed: S.relaxed, httpOk: S.httpOk, doh: S.set.doh, autolock: +S.set.autolock, danger: S.set.danger, dangerOk: [...S.dangerOk, ...live.ok], update: S.set.update, syncPw: S.set.syncPw, privacy: { all: S.permAll, site: S.perm, place: S.place } });
+const syncHost = () => host?.call('config', { block: S.set.block, relaxed: S.relaxed, httpOk: S.httpOk, doh: S.set.doh, autolock: +S.set.autolock, danger: S.set.danger, dangerOk: [...S.dangerOk, ...live.ok], update: S.set.update, syncPw: S.set.syncPw, privacy: { all: S.permAll, site: S.perm, place: S.place }, focus: { sites: S.focus.sites, until: S.focus.until } });
 
 /* ===== 金庫への窓口 ===== */
 const vault = host ? new Proxy({}, { get: (_, k) => (...a) => host.call('vault.' + k, ...a) }) : (() => {
@@ -102,7 +104,8 @@ function fail(t) {
   document.getElementById('e-' + t.id)?.remove();
   const d = document.createElement('div'), h = hostOf(t.error.url), up = t.upgraded === h; d.id = 'e-' + t.id; d.className = 'err-page';
   if (t.danger && t.danger.host === h) {
-    const g = t.danger; d.className += ' stop'; d.innerHTML = `${icon('shield')}<h1>${g.kind === 'list' ? '危険なサイトとして報告されています' : 'よく似た別のサイトです'}</h1><p>${g.kind === 'list' ? `${esc(h)} は、偽サイトの公開一覧に載っています。パスワードやカード番号を盗む目的で作られた恐れがあります。` : `開こうとしているのは <b>${esc(h)}</b> です。${esc(g.of)} とは別のサイトです。リンクから来た場合は、だまされていないか確かめてください。`}</p><p>判定は端末の中で行いました。このアドレスはどこにも送っていません。</p><div class="acts"><button class="btn" data-do="leave">開かずに戻る</button>${g.kind === 'like' ? `<button class="btn q" data-do="goreal:${esc(g.of)}">${esc(g.of)} を開く</button>` : ''}<button class="btn q" data-do="risk">それでも開く</button></div>`;
+    const g = t.danger; d.className += ' stop';
+    if (g.kind === 'focus') { d.innerHTML = `${icon('focus')}<h1>いまは集中する時間です</h1><p>${esc(h)} は、自分で「開かない」と決めたサイトです。${clockAt(S.focus.until)}に終わります。</p><div class="acts"><button class="btn" data-do="leave">戻る</button><button class="btn q" data-do="focus">集中の画面を開く</button></div>`; $('#views').append(d); return; } d.innerHTML = `${icon('shield')}<h1>${g.kind === 'list' ? '危険なサイトとして報告されています' : 'よく似た別のサイトです'}</h1><p>${g.kind === 'list' ? `${esc(h)} は、偽サイトの公開一覧に載っています。パスワードやカード番号を盗む目的で作られた恐れがあります。` : `開こうとしているのは <b>${esc(h)}</b> です。${esc(g.of)} とは別のサイトです。リンクから来た場合は、だまされていないか確かめてください。`}</p><p>判定は端末の中で行いました。このアドレスはどこにも送っていません。</p><div class="acts"><button class="btn" data-do="leave">開かずに戻る</button>${g.kind === 'like' ? `<button class="btn q" data-do="goreal:${esc(g.of)}">${esc(g.of)} を開く</button>` : ''}<button class="btn q" data-do="risk">それでも開く</button></div>`;
     $('#views').append(d); return;
   }
   d.innerHTML = `<h1>${up ? 'このサイトは暗号化されていません' : 'ページを開けませんでした'}</h1><p>${up ? `${esc(h)} に HTTPS で接続できませんでした。HTTP で続けると、途中の経路で内容を見られたり書き換えられたりする恐れがあります。` : `${esc(h)} に接続できません。アドレスとネットワークを確かめてください。`}</p><p>${esc(t.error.code)}</p><div class="acts"><button class="btn" data-do="reload">もう一度試す</button>${up ? `<button class="btn q" data-do="http" data-v="${esc(h)}">HTTPで続ける</button>` : ''}</div>`;
@@ -127,11 +130,12 @@ function history1(d) {
 const can = d => { const t = cur(); if (!t?.url) return false; if (DEMO) return d < 0 ? t.at > 0 : t.at < t.hist.length - 1; try { return d < 0 ? view(t).canGoBack() : view(t).canGoForward(); } catch { return false; } };
 
 /* ===== 検索、アドレス、コマンドの共通部品 ===== */
-const CMDS = [['plus', '新しいタブ', 'new', 'T'], ['close', 'このタブを閉じる', 'close', 'W'], ['reload', '再読み込み', 'reload', 'R'], ['moon', '使っていないタブを休止', 'sleepall'], ['shield', 'このサイトを修復、または保護を戻す', 'repair'], ['shield', '保護の記録', 'guard'], ['key', '金庫', 'vault'], ['lock', '金庫を施錠', 'vlock'], ['bookmark', 'ブックマーク', 'marks'], ['bookmark', 'このページをブックマーク', 'star', 'D'], ['clock', '履歴', 'history', 'H'], ['doc', '読みやすい表示', 'reader'], ['split', '横に並べる、または並べるのをやめる', 'split'], ['contrast', 'このサイトを暗く表示、または戻す', 'dark'], ['note', 'メモ', 'notes'], ['note', 'このページにメモを付ける', 'notenew:page'], ['down', 'ダウンロード', 'downloads'], ['camera', 'いま見えている画面を撮る', 'shot'], ['doc', 'ページをPDFに保存', 'pdf'], ['pip', '動画を小窓で見る', 'pip'], ['person', '教える情報（位置、カメラ、個人情報）', 'privacy'], ['tack', 'このタブを固定、または外す', 'pin'], ['mute', 'このタブを消音、または戻す', 'mute'], ['puzzle', '拡張機能', 'exts'], ['sync', '端末間の同期', 'syncs'], ['sync', 'いますぐ同期', 'syncnow'], ['gear', '設定', 'settings', ','],
+const CMDS = [['plus', '新しいタブ', 'new', 'T'], ['close', 'このタブを閉じる', 'close', 'W'], ['reload', '再読み込み', 'reload', 'R'], ['moon', '使っていないタブを休止', 'sleepall'], ['shield', 'このサイトを修復、または保護を戻す', 'repair'], ['shield', '保護の記録', 'guard'], ['key', '金庫', 'vault'], ['lock', '金庫を施錠', 'vlock'], ['bookmark', 'ブックマーク', 'marks'], ['bookmark', 'このページをブックマーク', 'star', 'D'], ['clock', '履歴', 'history', 'H'], ['doc', '読みやすい表示', 'reader'], ['split', '横に並べる、または並べるのをやめる', 'split'], ['contrast', 'このサイトを暗く表示、または戻す', 'dark'], ['note', 'メモ', 'notes'], ['note', 'このページにメモを付ける', 'notenew:page'], ['down', 'ダウンロード', 'downloads'], ['camera', 'いま見えている画面を撮る', 'shot'], ['doc', 'ページをPDFに保存', 'pdf'], ['pip', '動画を小窓で見る', 'pip'], ['person', '教える情報（位置、カメラ、個人情報）', 'privacy'], ['later', 'このページをあとで読む', 'keep'], ['later', 'あとで読む一覧', 'reads'], ['focus', '集中する', 'focus'], ['stack', 'タブの束', 'sets'], ['stack', 'いまのタブを束にする', 'setnew'], ['qr', 'QRで電話へ渡す', 'qr'], ['speed', '動画の速さ', 'speed'], ['clock', '景色を時刻に合わせる、またはやめる', 'lookauto'], ['copy', 'データの控えを保存', 'backup'], ['tack', 'このタブを固定、または外す', 'pin'], ['mute', 'このタブを消音、または戻す', 'mute'], ['puzzle', '拡張機能', 'exts'], ['sync', '端末間の同期', 'syncs'], ['sync', 'いますぐ同期', 'syncnow'], ['gear', '設定', 'settings', ','],
   ...Object.entries(LOOKS).map(([k, [n]]) => ['layers', `景色: ${n}`, 'look:' + k]), ...SPACES.map(([k, n]) => ['window', `スペース: ${n}`, 'space:' + k]), ['window', 'タブを上に置く', 'pos:top'], ['window', 'タブを左に置く（縦タブ）', 'pos:left'], ['window', 'タブを下に置く', 'pos:bottom'], ['window', 'タブの位置を景色に合わせる', 'pos:auto']];
 function lookup(q, all) {
   const k = q.trim().toLowerCase(), hit = (...s) => s.some(x => String(x).toLowerCase().includes(k)), out = [];
   if (!k) return all ? CMDS.map(c => ({ i: c[0], b: c[1], s: '操作', do: c[2] })) : [];
+  const jump = /^(\S+)\s+(.+)$/.exec(q.trim()), to = jump && JUMPS[jump[1].toLowerCase()], num = calc(q);
   const url = toUrl(q), direct = !url.startsWith(ENGINES[S.set.engine][1]);
   const first = { i: direct ? 'open' : 'search', b: q.trim(), s: direct ? '開く' : ENGINES[S.set.engine][0] + 'で検索', url };
   S.tabs.filter(t => t !== cur() && t.url && hit(t.title, t.url)).slice(0, 4).forEach(t => out.push({ i: 'window', b: t.title || t.url, s: 'タブ / ' + SPACES.find(s => s[0] === t.space)[1], tab: t.id }));
@@ -139,13 +143,13 @@ function lookup(q, all) {
   S.marks.filter(m => hit(m.title, m.url)).slice(0, 3).forEach(m => { seen.add(m.url); out.push({ i: 'bookmark', b: m.title, s: hostOf(m.url), url: m.url }); });
   CMDS.filter(c => hit(c[1])).slice(0, all ? 8 : 4).forEach(c => out.push({ i: c[0], b: c[1], s: '操作', do: c[2] }));
   for (const h of S.history) { if (seen.size > 5) break; if (!seen.has(h.url) && hit(h.title, h.url)) { seen.add(h.url); out.push({ i: 'clock', b: h.title || h.url, s: hostOf(h.url), url: h.url }); } }
-  return [first, ...out].slice(0, 10);
+  return [...(num === null ? [] : [{ i: 'calc', b: '= ' + num.toLocaleString('ja-JP', { maximumFractionDigits: 10 }), s: '計算。選ぶと写します', copy: String(num) }]), ...(to ? [{ i: 'search', b: jump[2], s: to[0] + 'で探す', url: to[1] + encodeURIComponent(jump[2]) }] : []), first, ...out].slice(0, 10);
 }
 function omni(box, { all = false, done = () => {} } = {}) {
   const inp = box.querySelector('input'), list = box.querySelector('.sug'); let items = [], sel = 0;
   const paint = () => { list.innerHTML = items.map((x, n) => `<button type="button" tabindex="-1" class="${n === sel ? 'sel' : ''}" data-n="${n}">${icon(x.i)}<b>${esc(x.b)}</b><small>${esc(x.s)}</small></button>`).join(''); list.querySelector('.sel')?.scrollIntoView({ block: 'nearest' }); };
   const upd = () => { items = lookup(inp.value, all); sel = 0; paint(); };
-  const run = x => { if (!x) return; items = []; list.innerHTML = ''; inp.blur(); done(); if (x.tab) select(x.tab); else if (x.do) act(x.do); else go(x.url); };
+  const run = x => { if (!x) return; items = []; list.innerHTML = ''; inp.blur(); done(); if (x.copy) copy(x.copy); else if (x.tab) select(x.tab); else if (x.do) act(x.do); else go(x.url); };
   inp.addEventListener('input', upd); if (all) upd();
   inp.addEventListener('keydown', e => {
     if (e.isComposing) return;
@@ -195,7 +199,7 @@ function renderHome() {
 }
 let drawn, homeKey;
 function render() {
-  const t = cur(), pos = S.pos === 'auto' ? LOOKS[S.look][1] : S.pos;
+  const t = cur(), pos = S.pos === 'auto' ? (S.lookAuto ? 'top' : LOOKS[S.look][1]) : S.pos; // 時刻で変えるときは、タブの場所まで動かさない
   body.dataset.look = S.look; body.dataset.tabs = pos; body.dataset.mode = t?.url ? 'page' : 'home'; body.classList.toggle('wide', S.wide);
   if (drawn !== S.look) { drawn = S.look; Scenes.draw(S.look); $('#scene').classList.remove('enter'); void $('#scene').offsetWidth; $('#scene').classList.add('enter'); host?.call('overlay', { strata: '#F3EADC', dusk: '#26354D', contour: '#18211D' }[S.look], S.look === 'strata' ? '#2B1C16' : '#F1ECE0'); }
   const k = [S.look, pos, S.space, week(), JSON.stringify(S.tiles), t?.url ? 1 : t?.id].join(); if (k !== homeKey) { homeKey = k; renderHome(); }
@@ -219,6 +223,48 @@ const setPerm = (h, k, v) => { const o = Object.hasOwn(S.perm, h) ? S.perm[h] : 
 const allOf = k => S.permAll[k] || DEFS[k];
 const permSel = (h, k) => { const now = h ? (Object.hasOwn(S.perm, h) && S.perm[h][k]) || 'follow' : allOf(k), o = h ? [['follow', `全体: ${wordOf(k, allOf(k))}`], ['allow', wordOf(k, 'allow')], ['deny', wordOf(k, 'deny')]] : (ASKS.includes(k) ? ['ask', 'deny'] : ['allow', 'deny']).map(v => [v, wordOf(k, v)]); return `<select data-perm="${esc(h)}|${k}" aria-label="${KINDS[k][1]}" class="${now === 'deny' ? 'no' : now === 'allow' && h ? 'yes' : ''}">${o.map(([v, l]) => `<option value="${v}" ${v === now ? 'selected' : ''}>${l}</option>`).join('')}</select>`; };
 const sitePerm = h => `<h2 style="margin-top:16px">このサイトに教える情報</h2><div class="perms">${Object.keys(KINDS).map(k => `<div>${icon(KINDS[k][0])}<span>${KINDS[k][1]}</span>${permSel(h, k)}</div>`).join('')}</div><button class="mi" data-do="privacy">${icon('person')}全体の設定と記録を見る</button>`;
+/* ===== あとで読む、束、集中、QR、控え ===== */
+// 本文は大きくなるので、設定とは別の入れ物（IndexedDB）に置く
+const reads = (op, v) => new Promise((ok, ng) => { const o = indexedDB.open('ground-reads', 1); o.onupgradeneeded = () => o.result.createObjectStore('r', { keyPath: 'id' }); o.onerror = () => ng(o.error); o.onsuccess = () => { const db = o.result, x = db.transaction('r', /put|delete/.test(op) ? 'readwrite' : 'readonly'), q = x.objectStore('r')[op](...(v === undefined ? [] : [v])); x.oncomplete = () => { db.close(); ok(q.result); }; x.onerror = x.onabort = () => { db.close(); ng(x.error); }; }; });
+async function readsHtml() {
+  const l = (await reads('getAll')).sort((a, b) => b.t - a.t), len = r => r.blocks.reduce((a, b) => a + b.s.length, 0);
+  return `<h2>あとで読む</h2><p>${l.length ? `${l.length}件。本文をこの端末に残しているので、電波がなくても読めます。写真は入りません。` : 'まだありません。記事を開いて、工具のボタンから「あとで読む」を選ぶと入ります。'}</p>${cur()?.url && S.space !== 'private' ? `<div class="acts"><button class="btn" data-do="keep">${icon('plus')}いまのページを入れる</button></div>` : ''}<div class="cards big2">${l.map(r => `<div class="card"><button data-do="readopen:${esc(r.id)}"><b>${esc(r.title)}</b><span>${esc(r.blocks.find(b => b.k === 'p')?.s.slice(0, 120) || '')}</span><small>${esc(hostOf(r.url))}　約${Math.max(1, Math.round(len(r) / 550))}分</small></button>${ib('trash', '削除', 'readdel:' + esc(r.id))}</div>`).join('')}</div>`;
+}
+const setsHtml = () => `<h2>タブの束</h2><p>開いているタブをまとめて残し、あとでまとめて開きます。</p><div class="acts"><button class="btn" data-do="setnew">${icon('stack')}いまのタブを束にする</button></div>${S.sets.map(s => `<div class="row"><div><b>${esc(s.name)}</b><small>${s.tabs.length}件　${when(s.t)}　${esc([...new Set(s.tabs.map(t => hostOf(t.url)))].slice(0, 4).join('、'))}</small></div><button class="btn q" data-do="setopen:${s.id}">開く</button>${ib('trash', '削除', 'setdel:' + s.id)}</div>`).join('')}`;
+const focusSites = t => [...new Set(t.split(/[\s,、]+/).map(x => x.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/?#:].*$/, '').replace(/^www\./, '')).filter(x => /^[^.\s]+(\.[^.\s]+)+$/.test(x)))].slice(0, 100);
+const focusOn = () => S.focus.until > Date.now(), focusHit = u => { const h = hostOf(u); return focusOn() && S.focus.sites.some(s => h === s || h.endsWith('.' + s)); };
+const clockAt = t => new Date(t).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }), leftText = () => { const s = Math.max(0, Math.ceil((S.focus.until - Date.now()) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+// 過ぎた時間だけ地層が積もる絵
+function pile(p) {
+  const L = [['#38241D', 0], ['#6E4030', 1], ['#A9502F', 2], ['#C49045', 3], ['#D9B98A', 4]], H = 250, top = Math.min(1, p) * 190, each = 190 / 5;
+  const wave = (y, i) => { let d = `M0 ${y.toFixed(1)}`; for (let x = 0; x <= 700; x += 20) d += `L${x} ${(y + Math.sin(x / 61 + i * 1.7) * 5 + Math.sin(x / 23 + i) * 1.6).toFixed(1)}`; return d; };
+  return `<svg class="pile" viewBox="0 0 700 ${H}" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="psky" x2="0" y2="1"><stop stop-color="#FBF3E3"/><stop offset="1" stop-color="#EAD3B0"/></linearGradient></defs><path fill="url(#psky)" d="M0 0h700v${H}H0z"/><circle cx="520" cy="${(62 + p * 70).toFixed(1)}" r="34" fill="#B65A36"/>${L.map(([c, i]) => { const h = Math.max(0, Math.min(each, top - i * each)); if (h <= 0) return ''; const y = H - 16 - i * each - h; return { i, s: `<path d="${wave(y, i)}L700 ${H}L0 ${H}Z" fill="${c}"/>${Array.from({ length: Math.floor(h / 11) }, (_, k) => `<path d="${wave(y + 9 + k * 11, i + k * .2)}" fill="none" stroke="#1d0f08" stroke-opacity=".16"/>`).join('')}` }; }).filter(Boolean).sort((a, b) => b.i - a.i).map(x => x.s).join('')}</svg>`;
+}
+function focusHtml() {
+  if (focusOn()) return `<h2>集中しています</h2><div class="fbox">${pile((Date.now() - S.focus.from) / (S.focus.until - S.focus.from))}<div class="fleft"><b id="fleft">${leftText()}</b><small>${clockAt(S.focus.until)}まで</small></div></div><p>開かないサイト: ${S.focus.sites.map(esc).join('、')}</p><div class="acts"><button class="btn q" data-do="focusend">いま終える</button></div>`;
+  return `<h2>集中する</h2><p>決めた時間のあいだ、気が散るサイトを開かないようにします。時間が過ぎると地層が積もります。</p>${DEMO ? '<p>体験版では、時計と絵だけを試せます。</p>' : ''}<div class="seg" role="group" aria-label="時間" style="max-width:420px">${[15, 25, 45, 60, 90].map(m => `<button data-do="focusmin:${m}" aria-pressed="${S.focus.min === m}">${m}分</button>`).join('')}</div><label class="flabel" for="fs">開かないサイト（1行に1つ）</label><textarea id="fs" class="in1 farea" spellcheck="false" placeholder="youtube.com">${esc(S.focus.sites.join('\n'))}</textarea><div class="acts"><button class="btn" data-do="focusgo">${icon('focus')}始める</button></div>`;
+}
+let focusT;
+function endFocus(done) { clearInterval(focusT); $('#focus').hidden = true; if (sheetNow === 'focus') again(); for (const t of S.tabs) if (t.danger?.kind === 'focus') { const u = t.danger.url; t.danger = t.error = null; document.getElementById('e-' + t.id)?.remove(); if (t === cur()) { t.url = u; mount(t, true); } else t.sleep = true; } save(); render(); if (done) toast('集中する時間が終わりました。おつかれさまでした'); }
+function tickFocus() { clearInterval(focusT); const f = () => { if (!focusOn()) return endFocus(true); const b = $('#focus'); b.hidden = false; b.innerHTML = `${icon('focus')}集中　あと${leftText()}`; const l = $('#fleft'); if (l) { l.textContent = leftText(); $('.pile').outerHTML = pile((Date.now() - S.focus.from) / (S.focus.until - S.focus.from)); } }; f(); if (focusOn()) focusT = setInterval(f, 1000); }
+function qrPop() {
+  const u = cur().url, q = qrcode(0, 'M'); try { q.addData(encodeURI(decodeURI(u))); q.make(); } catch { try { const z = qrcode(0, 'L'); z.addData(u); z.make(); return showQr(z, u); } catch { return toast('アドレスが長すぎて、QRにできませんでした'); } } showQr(q, u);
+}
+function showQr(q, u) { const n = q.getModuleCount(); let d = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + 4} ${y + 4}h1v1h-1z`; pop($('[data-do=tools]'), `<h2>電話へ渡す</h2><p>電話のカメラで読むと、同じページが開きます。</p><svg class="qr" viewBox="0 0 ${n + 8} ${n + 8}" role="img" aria-label="このページのQRコード" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h${n + 8}v${n + 8}H0z"/><path fill="#2B1C16" d="${d}"/></svg><p class="cut" style="margin-top:10px">${esc(u)}</p>`); }
+// 控えの中身は、形を確かめたものだけを足す。許可や保護の設定は受け取らない
+function restore(txt) {
+  let b; try { b = JSON.parse(txt); } catch { return null; } if (b?.kind !== 'ground-backup' || b.v !== 1) return null;
+  const arr = x => Array.isArray(x) ? x.slice(0, 20000) : [], web = u => typeof u === 'string' && /^https?:\/\//i.test(u), str = (x, n) => typeof x === 'string' ? x.slice(0, n) : '', num = x => Number.isFinite(x) ? x : Date.now();
+  const have = new Set(S.marks.map(m => m.url)), m = arr(b.marks).filter(x => web(x?.url) && !have.has(x.url) && have.add(x.url)).map(x => ({ url: x.url, title: str(x.title, 300), t: Date.now() })); S.marks.push(...m); m.forEach(x => { delete S.dead[x.url]; });
+  const same = new Set(S.notes.map(n => n.text + '\n' + n.url)), n = arr(b.notes).filter(x => typeof x?.text === 'string' && !same.has(x.text + '\n' + (web(x.url) ? x.url : ''))).map(x => ({ id: uid(), text: x.text.slice(0, 1e5), url: web(x.url) ? x.url : '', title: str(x.title, 300), t: num(x.t) })); S.notes.push(...n);
+  const key = s => JSON.stringify(s.tabs.map(t => t.url)), had = new Set(S.sets.map(key)), s = arr(b.sets).map(x => ({ id: uid(), name: str(x?.name, 80) || '名前のない束', tabs: arr(x?.tabs).filter(t => web(t?.url)).slice(0, 200).map(t => ({ url: t.url, title: str(t.title, 300) })), t: num(x?.t) })).filter(x => x.tabs.length && !had.has(key(x))); S.sets.push(...s);
+  if (arr(b.tiles).length === 6 && b.tiles.every(t => Array.isArray(t) && t.length === 3 && t.every(x => typeof x === 'string') && web(t[2]) && Object.hasOwn(ICONS, t[0]))) S.tiles = b.tiles.map(t => [t[0], t[1].slice(0, 12), t[2]]);
+  if (typeof b.look === 'string' && Object.hasOwn(LOOKS, b.look)) S[S.lookAuto ? 'lookKept' : 'look'] = b.look; if (['auto', 'top', 'left', 'bottom'].includes(b.pos)) S.pos = b.pos;
+  if (!focusOn() && !S.focus.sites.length) S.focus.sites = focusSites(arr(b.focusSites).filter(x => typeof x === 'string').join('\n')); save(); return [m.length, n.length, s.length];
+}
+function byTime() { if (!S.lookAuto) return; const h = new Date().getHours(), l = h >= 5 && h < 16 ? 'strata' : h >= 16 && h < 19 ? 'dusk' : 'contour'; if (l !== S.look) { S.look = l; render(); } }
+setInterval(byTime, 60000);
+
 const placeText = () => S.place ? S.place.name : '端末の位置';
 function privacyHtml() {
   const row = k => `<div class="row">${icon(KINDS[k][0])}<div><b>${KINDS[k][1]}</b><small style="white-space:normal">${KINDS[k][2]}</small></div>${permSel('', k)}</div>`, sites = Object.keys(S.perm).sort(), strict = Object.entries(STRICT).every(([k, v]) => S.permAll[k] === v), plain = !Object.keys(S.permAll).length, i = PLACES.findIndex(p => p.name === S.place?.name);
@@ -247,16 +293,21 @@ async function paintDark(t) { const v = view(t); if (!v) return; if (DEMO) retur
 let talk = null; // 読み上げ中の印
 function hush() { if (!talk) return; talk = null; speechSynthesis.cancel(); document.querySelectorAll('.reader .say').forEach(e => e.classList.remove('say')); document.querySelectorAll('.reader [data-do=speak]').forEach(b => { b.innerHTML = icon('sound') + '読み上げる'; }); }
 function closeReader(t) { const e = t && document.getElementById('r-' + t.id); if (!e) return; if (talk?.el === e) hush(); e.remove(); }
-async function openReader(t) {
+async function article(t) {
   let r; if (DEMO) { const p = view(t)?.querySelector('.pg'); r = p && readPage(p); } else r = await host.call('page.read', t.wc);
-  const n = r?.blocks.reduce((a, b) => a + b.s.length, 0) || 0; if (n < 80) { toast('このページからは本文を見つけられませんでした'); return; }
+  if ((r?.blocks.reduce((a, b) => a + b.s.length, 0) || 0) < 80) { toast('このページからは本文を見つけられませんでした'); return null; } return r;
+}
+async function openReader(t) {
+  const r = await article(t); if (!r) return;
   closeReader(t); const e = document.createElement('div'); e.id = 'r-' + t.id; e.className = 'reader'; e.style.setProperty('--rs', S.readSize + 'px');
-  let li = false; const html = r.blocks.map(b => { const x = esc(b.s).replace(/\n/g, '<br>'), open = b.k === 'li' && !li ? '<ul>' : b.k !== 'li' && li ? '</ul>' : ''; li = b.k === 'li'; return open + (b.k === 'q' ? `<blockquote data-s>${x}</blockquote>` : b.k === 'pre' ? `<pre>${esc(b.s)}</pre>` : `<${b.k} data-s>${x}</${b.k}>`); }).join('') + (li ? '</ul>' : '');
-  e.innerHTML = `<div class="rtools"><button class="btn q" data-do="reader">${icon('back')}元の表示</button><span></span><button class="ib" data-do="rsize:-1" aria-label="文字を小さく" title="文字を小さく" style="font-size:13px">あ</button><button class="ib" data-do="rsize:1" aria-label="文字を大きく" title="文字を大きく" style="font-size:21px">あ</button><button class="btn q" data-do="speak">${icon('sound')}読み上げる</button></div><article><small>${esc(hostOf(t.url))}　約${Math.max(1, Math.round(n / 550))}分</small><h1>${esc(r.title)}</h1>${html}</article>`;
-  $('#views').append(e); render();
+  e.innerHTML = readerHtml(r, t.url, 'reader', '元の表示'); $('#views').append(e); render();
+}
+function readerHtml(r, url, back, label) {
+  const n = r.blocks.reduce((a, b) => a + b.s.length, 0); let li = false; const html = r.blocks.map(b => { const x = esc(b.s).replace(/\n/g, '<br>'), open = b.k === 'li' && !li ? '<ul>' : b.k !== 'li' && li ? '</ul>' : ''; li = b.k === 'li'; return open + (b.k === 'q' ? `<blockquote data-s>${x}</blockquote>` : b.k === 'pre' ? `<pre>${esc(b.s)}</pre>` : `<${b.k} data-s>${x}</${b.k}>`); }).join('') + (li ? '</ul>' : '');
+  return `<div class="rtools"><button class="btn q" data-do="${back}">${icon('back')}${label}</button><span></span><button class="ib" data-do="rsize:-1" aria-label="文字を小さく" title="文字を小さく" style="font-size:13px">あ</button><button class="ib" data-do="rsize:1" aria-label="文字を大きく" title="文字を大きく" style="font-size:21px">あ</button><button class="btn q" data-do="speak">${icon('sound')}読み上げる</button></div><article><small>${esc(hostOf(url))}　約${Math.max(1, Math.round(n / 550))}分</small><h1>${esc(r.title)}</h1>${html}</article>`;
 }
 async function speak() {
-  const el = document.getElementById('r-' + cur()?.id); if (!el) return; if (talk) return hush();
+  const el = $('#saved').hidden ? document.getElementById('r-' + cur()?.id) : $('#saved'); if (!el) return; if (talk) return hush();
   if (!speechSynthesis.getVoices().length) await new Promise(r => { speechSynthesis.addEventListener('voiceschanged', r, { once: true }); setTimeout(r, 900); });
   // 声の提供元へ文章を送らないよう、端末の中の声だけを使う
   const all = speechSynthesis.getVoices().filter(v => v.localService), parts = [...el.querySelectorAll('[data-s]')], ja = /[\u3040-\u30ff]/.test(el.textContent), voice = all.find(v => v.lang.replace('_', '-').startsWith(ja ? 'ja' : (navigator.language || 'en').slice(0, 2))) || (ja ? null : all[0]);
@@ -267,7 +318,7 @@ async function speak() {
 }
 function toolsPop(el) {
   const t = cur(), b = (i, l, d, on) => `<button data-do="${d}" ${on === undefined ? '' : `aria-pressed="${on}"`}>${icon(i)}<span>${l}</span></button>`;
-  pop(el, `<h2>このページの道具</h2><div class="tools">${b('doc', '読みやすい表示', 'reader', !!document.getElementById('r-' + t.id))}${b('split', pair() ? '並べるのをやめる' : '横に並べる', 'split', !!pair())}${b('contrast', '暗い表示', 'dark', isDark(t))}${b('note', 'メモを付ける', 'notenew:page')}${b('camera', '画面を撮る', 'shot')}${b('down', 'PDFに保存', 'pdf')}${b('pip', '動画を小窓に', 'pip')}${b(t.mute ? 'mute' : 'sound', t.mute ? '音を戻す' : '消音', 'mute', !!t.mute)}${b('tack', t.pin ? '固定を外す' : 'タブを固定', 'pin', !!t.pin)}</div><button class="mi" data-do="find">${icon('search')}ページ内を検索</button><button class="mi" data-do="forget">${icon('trash')}このサイトのデータを消す</button>`);
+  pop(el, `<h2>このページの道具</h2><div class="tools">${b('doc', '読みやすい表示', 'reader', !!document.getElementById('r-' + t.id))}${b('split', pair() ? '並べるのをやめる' : '横に並べる', 'split', !!pair())}${b('contrast', '暗い表示', 'dark', isDark(t))}${b('note', 'メモを付ける', 'notenew:page')}${b('camera', '画面を撮る', 'shot')}${b('down', 'PDFに保存', 'pdf')}${b('pip', '動画を小窓に', 'pip')}${b(t.mute ? 'mute' : 'sound', t.mute ? '音を戻す' : '消音', 'mute', !!t.mute)}${b('tack', t.pin ? '固定を外す' : 'タブを固定', 'pin', !!t.pin)}${b('later', 'あとで読む', 'keep')}${b('qr', '電話へ渡す', 'qr')}${b('speed', '動画の速さ', 'speed')}</div><button class="mi" data-do="find">${icon('search')}ページ内を検索</button><button class="mi" data-do="forget">${icon('trash')}このサイトのデータを消す</button>`);
 }
 function splitPop() { const l = inSpace().filter(t => t !== cur() && t.url); if (!l.length) { toast('並べる相手のページを、もう1つのタブで開いてください'); return; } pop($('[data-do=tools]'), `<h2>どのページを並べますか</h2><p>右側に並びます。</p>${l.slice(0, 12).map(t => `<button class="mi" data-do="splitwith:${t.id}"><i class="dot" style="--c:${t.c}"></i><span class="cut">${esc(t.title || t.url)}</span></button>`).join('')}`); }
 function tabPop(el, t) { const m = (i, l, d) => `<button class="mi" data-do="${d}:${t.id}">${icon(i)}${l}</button>`; pop(el, `<h2 class="cut">${esc(t.url ? t.title || hostOf(t.url) : '新しいタブ')}</h2>${m('tack', t.pin ? '固定を外す' : 'タブを固定', 'pin')}${t.url ? m(t.mute ? 'sound' : 'mute', t.mute ? '音を戻す' : 'タブを消音', 'mute') + m('copy', 'タブを複製', 'dup') : ''}${t !== cur() && t.url && cur()?.url ? m('split', '横に並べる', 'splitwith') : ''}${m('close', 'ほかのタブを閉じる', 'others')}`); }
@@ -292,7 +343,7 @@ const looks = () => `<div class="looks">${Object.entries(LOOKS).map(([k, [n]]) =
 const mk = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 function menuPop(el) {
   const m = (i, l, d, k = '') => `<button class="mi" data-do="${d}">${icon(i)}${l}${k ? `<kbd>${k}</kbd>` : ''}</button>`;
-  pop(el, `<h2>景色</h2>${looks()}<h2>スペース</h2><div class="seg" style="margin-top:8px">${SPACES.map(([k, n]) => `<button data-do="space:${k}" aria-pressed="${k === S.space}">${n}</button>`).join('')}</div>${m('search', 'コマンドバー', 'palette', mk + 'K')}${m('shield', '保護の記録', 'guard')}${m('person', '教える情報', 'privacy')}${m('key', '金庫', 'vault')}${m('bookmark', 'ブックマーク', 'marks')}${m('clock', '履歴', 'history')}${m('note', 'メモ', 'notes')}${m('down', 'ダウンロード', 'downloads')}${m('puzzle', '拡張機能', 'exts')}${m('sync', '同期', 'syncs')}${m('gear', '設定', 'settings')}${live.exts.some(x => x.on && x.popup) && S.space !== 'private' ? `<h2 style="margin-top:10px">使える拡張機能</h2>${live.exts.filter(x => x.on && x.popup).map(x => m('open', esc(x.name), 'extopen:' + x.uid)).join('')}` : ''}`);
+  pop(el, `<h2>景色</h2>${looks()}<h2>スペース</h2><div class="seg" style="margin-top:8px">${SPACES.map(([k, n]) => `<button data-do="space:${k}" aria-pressed="${k === S.space}">${n}</button>`).join('')}</div>${m('search', 'コマンドバー', 'palette', mk + 'K')}${m('shield', '保護の記録', 'guard')}${m('person', '教える情報', 'privacy')}${m('key', '金庫', 'vault')}${m('bookmark', 'ブックマーク', 'marks')}${m('clock', '履歴', 'history')}${m('later', 'あとで読む', 'reads')}${m('stack', 'タブの束', 'sets')}${m('focus', '集中する', 'focus')}${m('note', 'メモ', 'notes')}${m('down', 'ダウンロード', 'downloads')}${m('puzzle', '拡張機能', 'exts')}${m('sync', '同期', 'syncs')}${m('gear', '設定', 'settings')}${live.exts.some(x => x.on && x.popup) && S.space !== 'private' ? `<h2 style="margin-top:10px">使える拡張機能</h2>${live.exts.filter(x => x.on && x.popup).map(x => m('open', esc(x.name), 'extopen:' + x.uid)).join('')}` : ''}`);
 }
 function sitePop(el) {
   const h = hostOf(cur().url), rel = S.relaxed.includes(h), n = live.log.filter(x => x.site === h);
@@ -306,11 +357,11 @@ async function fillPop(el) {
 }
 
 /* ===== 手元 ===== */
-const SHEETS = { vault: ['key', '金庫'], marks: ['bookmark', 'ブックマーク'], history: ['clock', '履歴'], notes: ['note', 'メモ'], downloads: ['down', 'ダウンロード'], guard: ['shield', '保護の記録'], privacy: ['person', '教える情報'], exts: ['puzzle', '拡張機能'], syncs: ['sync', '同期'], settings: ['gear', '設定'] };
+const SHEETS = { vault: ['key', '金庫'], marks: ['bookmark', 'ブックマーク'], history: ['clock', '履歴'], reads: ['later', 'あとで読む'], sets: ['stack', 'タブの束'], notes: ['note', 'メモ'], downloads: ['down', 'ダウンロード'], guard: ['shield', '保護の記録'], privacy: ['person', '教える情報'], exts: ['puzzle', '拡張機能'], syncs: ['sync', '同期'], focus: ['focus', '集中する'], settings: ['gear', '設定'] };
 let sheetNow, sheetBack, vMode = '', vCode = '';
 async function sheet(k) {
   closePop(); if (!sheetNow) sheetBack = document.activeElement; sheetNow = k; $('#veil').hidden = false; const el = $('#sheet');
-  const html = await ({ vault: vaultHtml, marks: marksHtml, history: historyHtml, notes: notesHtml, downloads: downloadsHtml, guard: guardHtml, privacy: privacyHtml, exts: extsHtml, syncs: syncHtml, settings: settingsHtml })[k](); if (sheetNow !== k) return;
+  const html = await ({ vault: vaultHtml, marks: marksHtml, history: historyHtml, reads: readsHtml, sets: setsHtml, focus: focusHtml, notes: notesHtml, downloads: downloadsHtml, guard: guardHtml, privacy: privacyHtml, exts: extsHtml, syncs: syncHtml, settings: settingsHtml })[k](); if (sheetNow !== k) return;
   const keep = el.dataset.k === k && !el.hidden ? el.querySelector('.body')?.scrollTop : 0; el.dataset.k = k;
   el.innerHTML = `<button class="ib cx" data-do="closesheet" aria-label="閉じる">${icon('close')}</button><nav aria-label="手元">${Object.entries(SHEETS).map(([n, [i, l]]) => `<button data-do="${n}" aria-current="${n === k}">${icon(i)}${l}</button>`).join('')}</nav><div class="body">${html}</div>`; el.hidden = false; el.querySelector('.body').scrollTop = keep;
   (el.querySelector('.body form input') || el.querySelector('nav [aria-current=true]')).focus({ preventScroll: true });
@@ -341,10 +392,12 @@ function guardHtml() {
 function settingsHtml() {
   const r = (b, s, c) => `<div class="row"><div><b>${b}</b><small style="white-space:normal">${s}</small></div>${c}</div>`, sel = (k, o) => `<select data-set="${k}" aria-label="${k}">${o.map(([v, l]) => `<option value="${v}" ${String(S.set[k]) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   return `<div class="set"><h2>設定</h2><h3>見た目</h3>${looks()}${r('タブの位置', '左を選ぶと縦タブになります', `<div class="seg">${[['auto', '景色に合わせる'], ['top', '上'], ['left', '左'], ['bottom', '下']].map(([k, n]) => `<button data-do="pos:${k}" aria-pressed="${S.pos === k}">${n}</button>`).join('')}</div>`)}
+  ${r('景色を時刻に合わせる', '朝から地層、16時から夕暮れ、19時から等高線になります', `<button class="sw" role="switch" aria-checked="${S.lookAuto}" aria-label="景色を時刻に合わせる" data-do="lookauto"></button>`)}
   <h3>守り</h3>${r('広告と追跡を止める', DEMO ? '第三者のCookieも遮断し、アドレスの追跡用引数を外します' : `${live.lists?.ads.count ? `${fmt(live.lists.ads.count)}件の規則` : `代表的な${live.trackers}件の接続先`}で遮断し、空いた広告枠も隠します。第三者のCookieとアドレスの追跡用引数も外します`, `<button class="sw" role="switch" aria-checked="${S.set.block}" aria-label="広告と追跡を止める" data-do="block"></button>`)}${r('危険なサイトの警告', DEMO ? 'デスクトップ版で働きます。体験版では amazom.example を開くと見本を確かめられます' : `${live.lists?.danger.count ? `${fmt(live.lists.danger.count)}件の一覧` : '一覧を取得するまでは、似たアドレスの判定だけ'}と端末内で照合します。アドレスは送りません`, `<button class="sw" role="switch" aria-checked="${S.set.danger}" aria-label="危険なサイトの警告" data-do="danger"></button>`)}${DEMO ? '' : r('一覧の更新', listText(), '<button class="btn q" data-do="listsnow">いま更新</button>')}${r('名前解決', DEMO ? 'デスクトップ版で働きます' : '暗号化して問い合わせる場合は提供元を選びます', sel('doh', [['os', 'OSの設定に従う'], ['iij', 'IIJ'], ['cloudflare', 'Cloudflare'], ['quad9', 'Quad9']]))}${r('金庫の自動施錠', DEMO ? '使わないまま時間が過ぎると施錠します' : '画面ロックとスリープでも施錠します', sel('autolock', [[1, '1分'], [5, '5分'], [15, '15分'], [60, '1時間']]))}
   <h3>軽さ</h3>${r('使わないタブを休止', '選んだ時間が過ぎたタブを止め、開くと読み直します', sel('sleepMin', [[5, '5分後'], [30, '30分後'], [120, '2時間後'], [0, '休止しない']]))}${r('メモリの上限', DEMO ? '計測はデスクトップ版で働きます' : `超えると古いタブから休止します。いまは約${fmt(live.mem)}MB`, sel('memMB', [[1024, '1GB'], [2048, '2GB'], [4096, '4GB'], [8192, '8GB'], [0, '決めない']]))}
-  <h3>検索</h3>${r('検索サービス', 'アドレス以外を入力したときに使います', sel('engine', Object.entries(ENGINES).map(([k, v]) => [k, v[0]])))}
+  <h3>検索</h3>${r('検索サービス', 'アドレス以外を入力したときに使います', sel('engine', Object.entries(ENGINES).map(([k, v]) => [k, v[0]])))}${r('近道', Object.entries(JUMPS).map(([k, v]) => `「${k} 言葉」で${v[0]}`).join('、') + '。「1200*1.1」のような計算もできます', '')}
   <h3>よく使うサイト</h3>${S.tiles.map((t, i) => `<div class="row">${icon(t[0])}<div style="flex:0 1 150px"><input class="in1" id="tn${i}" aria-label="名前" data-tile="${i},1" value="${esc(t[1])}" maxlength="12"></div><div style="flex:1"><input class="in1" id="tu${i}" aria-label="アドレス" data-tile="${i},2" value="${esc(t[2])}"></div></div>`).join('')}
+  <h3>データの控え</h3>${r('控えを保存、読み込む', 'ブックマーク、メモ、タブの束、見た目の設定が入ります。パスワード、履歴、許可したサイトは入りません。控えは暗号化しません', `<div class="acts" style="margin:0"><button class="btn q" data-do="backup">保存</button><label class="btn q" style="cursor:pointer">読み込む<input type="file" accept=".json,application/json" data-file="backup"></label></div>`)}
   <h3>Groundの更新</h3>${updateHtml(r, sel)}
   <h3>送信とAI</h3>${r('利用状況の送信', '送信する仕組み自体を入れていません', '<small>オフ</small>')}${r('AI機能', 'この試作には入っていません', '<small>オフ</small>')}
   ${S.relaxed.length ? `<h3>保護を弱めているサイト</h3>${S.relaxed.map(h => r(esc(h), '', `<button class="btn q" data-do="unrelax:${esc(h)}">元に戻す</button>`)).join('')}` : ''}</div>`;
@@ -378,7 +431,7 @@ async function syncHtml() {
     <h3>ほかの端末のタブ</h3>${live.peers.length ? live.peers.map(p => `<div class="row"><div><b>${esc(p.name)}</b><small>${when(p.at)}</small></div></div>${(Array.isArray(p.tabs) ? p.tabs : []).filter(t => /^https?:/i.test(t.url)).slice(0, 30).map(t => `<div class="row" style="padding-left:18px"><div><b>${esc(t.title || t.url)}</b><small>${esc(t.url)}</small></div><button class="btn q" data-open="${esc(t.url)}">開く</button></div>`).join('')}`).join('') : '<p>まだほかの端末がありません。「コードを表示」から、もう1台をつないでください。</p>'}`;
 }
 /* 同期の実行 */
-const prefsNow = () => ({ look: S.look, pos: S.pos, tiles: S.tiles, engine: S.set.engine });
+const prefsNow = () => ({ look: S.lookAuto ? S.lookKept : S.look, pos: S.pos, tiles: S.tiles, engine: S.set.engine });
 let prefsWas = JSON.stringify(prefsNow()), syBusy, syTimer;
 const syBody = () => { const p = JSON.stringify(prefsNow()); if (p !== prefsWas) { prefsWas = p; S.prefsT = Date.now(); } return { marks: S.marks, dead: S.dead, prefs: { t: S.prefsT, ...prefsNow() }, tabs: S.tabs.filter(t => t.space !== 'private' && /^https?:/.test(t.url)).map(t => ({ title: t.title, url: t.url })) }; };
 async function syncNow() {
@@ -386,7 +439,7 @@ async function syncNow() {
   try {
     const got = await host.call('sync.run', null); if (!got) return; const mine = syBody(), m = GroundSync.merge(mine, got.others);
     S.marks = m.marks; S.dead = m.dead;
-    if (m.prefs.t > S.prefsT && LOOKS[m.prefs.look] && ['auto', 'top', 'left', 'bottom'].includes(m.prefs.pos) && ENGINES[m.prefs.engine] && Array.isArray(m.prefs.tiles) && m.prefs.tiles.length === 6 && m.prefs.tiles.every(t => Array.isArray(t) && t.length === 3 && t.every(x => typeof x === 'string'))) { S.look = m.prefs.look; S.pos = m.prefs.pos; S.tiles = m.prefs.tiles; S.set.engine = m.prefs.engine; S.prefsT = m.prefs.t; prefsWas = JSON.stringify(prefsNow()); }
+    if (m.prefs.t > S.prefsT && LOOKS[m.prefs.look] && ['auto', 'top', 'left', 'bottom'].includes(m.prefs.pos) && ENGINES[m.prefs.engine] && Array.isArray(m.prefs.tiles) && m.prefs.tiles.length === 6 && m.prefs.tiles.every(t => Array.isArray(t) && t.length === 3 && t.every(x => typeof x === 'string'))) { S[S.lookAuto ? 'lookKept' : 'look'] = m.prefs.look; S.pos = m.prefs.pos; S.tiles = m.prefs.tiles; S.set.engine = m.prefs.engine; S.prefsT = m.prefs.t; prefsWas = JSON.stringify(prefsNow()); }
     live.peers = got.others.sort((a, b) => b.at - a.at); live.syAt = Date.now(); live.syErr = got.broken ? `${got.broken}台分を読めませんでした` : ''; live.foreign = got.foreign; render(); const put = await host.call('sync.run', syBody()); if ((got.vaultChanged || put?.vaultChanged) && sheetNow === 'vault' && !$('#sheet form')) again();
   } catch (e) { live.syErr = '同期できませんでした'; console.warn(e); } finally { syBusy = false; if (sheetNow === 'syncs') again(); }
 }
@@ -414,10 +467,10 @@ async function act(cmd, el) {
     case 'site': popFrom === el && el ? closePop() : sitePop(el); break;
     case 'fill': popFrom === el && el ? closePop() : fillPop(el); break;
     case 'space': case 'look': case 'pos': case 'tile':
-      if (c === 'space') setSpace(a); else if (c === 'tile') go(toUrl(S.tiles[a][2])); else { S[c] = a; render(); again(); syncSoon(); } break;
+      if (c === 'space') setSpace(a); else if (c === 'tile') go(toUrl(S.tiles[a][2])); else { S[c] = a; if (c === 'look') S.lookAuto = false; render(); again(); syncSoon(); } break;
     case 'space1': case 'space2': case 'space3': setSpace(SPACES[c[5] - 1][0]); break;
     case 'notes': case 'downloads': noteId = null; sheet(c); break;
-    case 'vault': case 'marks': case 'history': case 'guard': case 'privacy': case 'exts': case 'syncs': case 'settings': vMode = ''; extAsk = null; syShow = ''; sheet(c); break;
+    case 'vault': case 'marks': case 'history': case 'guard': case 'privacy': case 'reads': case 'sets': case 'focus': case 'exts': case 'syncs': case 'settings': vMode = ''; extAsk = null; syShow = ''; sheet(c); break;
     case 'closesheet': closeSheet(); break;
     case 'palette': openPalette(); break;
     case 'address': (cur()?.url ? $('#addr') : $('#q'))?.focus(); break;
@@ -451,6 +504,20 @@ async function act(cmd, el) {
     case 'delmark': S.dead[S.marks[a].url] = Date.now(); S.marks.splice(a, 1); syncSoon(); save(); again(); break;
     case 'refno': delete $('#ask').dataset.ref; $('#ask').hidden = true; break;
     case 'refopen': { let ok = false; try { ok = await host.call('refused.open', a); } catch {} delete $('#ask').dataset.ref; $('#ask').hidden = true; toast(ok ? '普段のブラウザで開きました' : '普段のブラウザを開けませんでした'); break; }
+    case 'keep': { if (!page()) break; const t = cur(); if (t.space === 'private') { toast('「記録しない」スペースのページは残しません'); break; } const r = await article(t); if (!r) break; await reads('put', { id: t.url, url: t.url, title: r.title || t.title, blocks: r.blocks, t: Date.now() }); toast('あとで読むに入れました。電波がなくても読めます'); break; }
+    case 'readopen': { const r = await reads('get', a); if (!r) break; closeSheet(); hush(); const e = $('#saved'); e.innerHTML = readerHtml(r, r.url, 'readclose', '閉じる'); e.style.setProperty('--rs', S.readSize + 'px'); e.hidden = false; e.scrollTop = 0; e.querySelector('button').focus(); break; }
+    case 'readclose': hush(); $('#saved').hidden = true; $('#saved').innerHTML = ''; sheet('reads'); break;
+    case 'readdel': await reads('delete', a); again(); break;
+    case 'setnew': { const l = inSpace().filter(t => t.url); if (S.space === 'private') { toast('「記録しない」スペースのタブは残しません'); break; } if (!l.length) { toast('束にするタブがありません'); break; } S.sets.unshift({ id: uid(), name: `${(l[0].title || hostOf(l[0].url)).slice(0, 24)}${l.length > 1 ? `と、ほか${l.length - 1}件` : ''}`, tabs: l.map(t => ({ url: t.url, title: t.title })), t: Date.now() }); save(); await sheet('sets'); toast(`${l.length}個のタブを束にしました`); break; }
+    case 'setopen': { const s = S.sets.find(x => x.id === a); if (!s) break; closeSheet(); const l = s.tabs.map(x => { const t = newTab(S.space, x.url, x.title); t.sleep = true; return t; }); S.tabs.push(...l); select(l[0].id); break; }
+    case 'setdel': if (el.dataset.sure) { S.sets = S.sets.filter(x => x.id !== a); save(); again(); } else { el.dataset.sure = 1; el.style.color = 'var(--mark)'; toast('もう一度押すと削除します'); } break;
+    case 'focusmin': S.focus.min = +a; save(); again(); break;
+    case 'focusgo': { const l = focusSites($('#fs').value); if (!l.length) { toast('開かないサイトを1つ以上入れてください'); $('#fs').focus(); break; } S.focus = { sites: l, min: S.focus.min, from: Date.now(), until: Date.now() + S.focus.min * 6e4 }; await syncHost(); save(); tickFocus(); S.tabs.filter(t => t.url && focusHit(t.url)).forEach(t => { t.danger = { kind: 'focus', host: hostOf(t.url), url: t.url }; t.error = { code: '', url: t.url }; view(t)?.remove(); fail(t); }); render(); again(); break; }
+    case 'focusend': S.focus.until = 0; await syncHost(); endFocus(false); break;
+    case 'qr': if (page()) qrPop(); break;
+    case 'speed': if (a) { const n = await host.call('page.speed', cur().wc, +a); toast(n ? `${a}倍で再生します` : '動画や音声が見つかりません'); } else if (desk()) pop($('[data-do=tools]'), `<h2>動画の速さ</h2><p>声の高さは変わりません。</p><div class="tools">${[0.5, 0.75, 1, 1.25, 1.5, 2].map(x => `<button data-do="speed:${x}"><b>${x}</b><span>倍</span></button>`).join('')}</div>`); break;
+    case 'lookauto': S.lookAuto = !S.lookAuto; if (S.lookAuto) { S.lookKept = S.look; byTime(); } else { S.look = S.lookKept; render(); } render(); again(); save(); toast(S.lookAuto ? '景色を時刻に合わせます' : '元の景色に戻しました'); break;
+    case 'backup': if (DEMO) { toast('デスクトップ版で使えます'); break; } if (await host.call('backup.save', JSON.stringify({ kind: 'ground-backup', v: 1, marks: S.marks, notes: S.notes, sets: S.sets, tiles: S.tiles, look: S.lookAuto ? S.lookKept : S.look, pos: S.pos, focusSites: S.focus.sites }, null, 1))) toast('控えを保存しました'); break;
     case 'tools': if (page()) popFrom === el && el ? closePop() : toolsPop(el || $('[data-do=tools]')); break;
     case 'reader': if (!page()) break; if (document.getElementById('r-' + cur().id)) { closeReader(cur()); render(); } else await openReader(cur()); break;
     case 'rsize': S.readSize = Math.max(14, Math.min(32, S.readSize + 2 * a)); document.querySelectorAll('.reader').forEach(e => e.style.setProperty('--rs', S.readSize + 'px')); save(); break;
@@ -536,13 +603,14 @@ document.addEventListener('change', async e => {
   if (el.dataset.tile) { const [i, k] = el.dataset.tile.split(','); if (el.value.trim()) S.tiles[i][k] = el.value.trim(); render(); syncSoon(); }
   if (el.dataset.file && el.files[0]) {
     const txt = await el.files[0].text();
-    if (el.dataset.file === 'marks') { const have = new Set(S.marks.map(m => m.url)), n = [...new DOMParser().parseFromString(txt, 'text/html').querySelectorAll('a[href]')].map(a => ({ url: a.getAttribute('href'), title: a.textContent.trim(), t: Date.now() })).filter(m => /^https?:/i.test(m.url) && !have.has(m.url) && have.add(m.url)); S.marks.push(...n); n.forEach(m => { delete S.dead[m.url]; }); syncSoon(); save(); again(); toast(n.length ? `${n.length}件を取り込みました` : '新しいブックマークは見つかりませんでした'); }
+    if (el.dataset.file === 'backup') { const n = restore(txt); if (n) { syncSoon(); render(); again(); toast(`控えから、ブックマーク${n[0]}件、メモ${n[1]}件、束${n[2]}件を足しました`); } else toast('Groundの控えとして読めませんでした'); }
+    else if (el.dataset.file === 'marks') { const have = new Set(S.marks.map(m => m.url)), n = [...new DOMParser().parseFromString(txt, 'text/html').querySelectorAll('a[href]')].map(a => ({ url: a.getAttribute('href'), title: a.textContent.trim(), t: Date.now() })).filter(m => /^https?:/i.test(m.url) && !have.has(m.url) && have.add(m.url)); S.marks.push(...n); n.forEach(m => { delete S.dead[m.url]; }); syncSoon(); save(); again(); toast(n.length ? `${n.length}件を取り込みました` : '新しいブックマークは見つかりませんでした'); }
     else { const [h, ...r] = csv(txt.replace(/^\ufeff/, '')), at = (...n) => h?.findIndex(x => n.includes(x.trim().toLowerCase())) ?? -1, u = at('url', 'login_uri', 'website'), n = at('username', 'login_username', 'user'), p = at('password', 'login_password'), t = at('name', 'title'); if (u < 0 || p < 0) return toast('列の見出しに url と password が必要です'); const l = r.filter(x => x[u] && x[p]).map(x => ({ url: x[u], user: x[n], pass: x[p], title: x[t] || hostOf(x[u]) })); try { await vault.add(l); again(); syncSoon(); toast(`${l.length}件を取り込みました。元のCSVは消してください`); } catch (x) { toast(vErr(x)); } }
   }
 });
 $('#find-q').addEventListener('keydown', e => { if (e.key === 'Enter') act('findnext'); if (e.key === 'Escape') act('findclose'); });
 addEventListener('keydown', e => {
-  if (e.key === 'Escape') { if (!$('#pop').hidden) closePop(); else if (!$('#palette').hidden) closePalette(); else closeSheet(); return; }
+  if (e.key === 'Escape') { if (!$('#saved').hidden) guardAct('readclose'); else if (!$('#pop').hidden) closePop(); else if (!$('#palette').hidden) closePalette(); else closeSheet(); return; }
   if (e.key === 'Tab' && sheetNow) { const f = [...$('#sheet').querySelectorAll('button,input:not([hidden]),select')].filter(x => x.offsetParent); const a = f[0], z = f.at(-1); if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
   if (!DEMO || !(e.ctrlKey || e.metaKey) || e.altKey) return; // デスクトップ版はメニューが受け取る
   const c = { k: 'palette', d: 'star', ',': 'settings', 1: 'space1', 2: 'space2', 3: 'space3' }[e.key]; if (c) { e.preventDefault(); guardAct(c); }
@@ -555,7 +623,7 @@ host?.on((type, d) => {
   if (type === 'blocked') { S.counts[day()] = (S.counts[day()] || 0) + 1; const t = byWc(d.wc); if (t) live.per.set(t.id, (live.per.get(t.id) || 0) + 1); if (t?.space !== 'private') { const x = live.log.find(y => y.host === d.host && y.site === d.site); x ? x.n++ : live.log.unshift({ ...d, n: 1 }); live.log.length = Math.min(live.log.length, 500); } later(); }
   if (type === 'upgraded') { const t = byWc(d.wc) || cur(); if (t) t.upgraded = d.host; }
   if (type === 'danger') { const t = byWc(d.wc) || cur(); if (t) { t.danger = d; t.error = { code: '', url: d.url }; t.title = '警告'; fail(t); render(); } }
-  if (type === 'stopped') toast(`危険なサイトの窓を止めました: ${d.host}`);
+  if (type === 'stopped') toast(d.kind === 'focus' ? `集中する時間なので開きませんでした: ${d.host}` : `危険なサイトの窓を止めました: ${d.host}`);
   if (type === 'lists') { live.lists = d; if (sheetNow === 'settings') again(); }
   if (type === 'update') { live.update = d; if (sheetNow === 'settings') again(); if (d.state === 'ready') toast(`新しい版 ${d.next} は、次の起動で入ります`); if (d.state === 'found') toast(`新しい版 ${d.next} があります。設定から入れられます`); }
   if (type === 'open') { const from = byWc(d.wc), left = from || cur(); go(d.url, { tab: left, fresh: true, back: d.back || d.side }); if (d.side && left) { select(left.id); beside(S.tabs[S.tabs.indexOf(left) + 1]); } }
@@ -581,7 +649,7 @@ if (DEMO) { // 体験版の自動施錠（デスクトップ版は本体側で�
 (async () => {
   if (host) { body.classList.add('native'); if (host.platform === 'darwin') body.classList.add('mac'); S.tabs.forEach(t => { t.sleep = !!t.url; }); const r = await syncHost(); live.trackers = r.trackers; live.osKey = r.osKey; live.lists = r.lists; live.update = r.update; live.device = r.device; }
   try { await document.fonts.load('500 12px "Noto Sans JP"'); } catch {}
-  Scenes.init(); setSpace(SPACES.some(s => s[0] === S.space) ? S.space : 'work');
+  Scenes.init(); byTime(); if (focusOn()) tickFocus(); setSpace(SPACES.some(s => s[0] === S.space) ? S.space : 'work');
   if (host) { live.exts = await host.call('ext.list'); live.sync = await host.call('sync.status'); if (live.sync.on) syncNow(); setInterval(() => { if (live.sync?.on) syncNow(); }, 6e4); }
 })();
 }

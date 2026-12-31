@@ -24,7 +24,9 @@ const siteOf = u => { try { const x = new URL(u); return getDomain(x.hostname, {
 const isLocal = h => h === 'localhost' || h.endsWith('.localhost') || h === '[::1]' || /^(127|10|192\.168|169\.254|172\.(1[6-9]|2\d|3[01]))\./.test(h);
 
 /* ---------- 広告の枠と仕掛けへの対処 ---------- */
-const unsafe = url => { if (!cfg.danger) return null; const b = lists.check(url); return b && !cfg.dangerOk.includes(new URL(url).hostname) ? b : null; };
+// 集中する時間のあいだ、自分で決めたサイトを開かない
+const distracts = url => { const f = cfg.focus; if (!f || !(f.until > Date.now()) || !Array.isArray(f.sites)) return false; const h = new URL(url).hostname; return f.sites.some(s => typeof s === 'string' && s && (h === s || h.endsWith('.' + s))); };
+const unsafe = url => { if (distracts(url)) return { kind: 'focus' }; if (!cfg.danger) return null; const b = lists.check(url); return b && !cfg.dangerOk.includes(new URL(url).hostname) ? b : null; };
 const guarded = url => cfg.block && /^https?:/.test(url) && !cfg.relaxed.includes(new URL(url).hostname);
 const ask = (d, page) => Request.fromRawDetails({ requestId: String(d.id), tabId: d.webContentsId, url: d.url, type: d.resourceType, sourceUrl: page });
 // 止めた広告スクリプトの代わりに返す無害な中身。無いとページが止まるサイトがある。
@@ -59,7 +61,7 @@ function setupSession(part) {
     let u; try { u = new URL(d.url); } catch { return done({}); }
     if (d.resourceType === 'mainFrame') {
       if (u.protocol === 'http:' && !isLocal(u.hostname) && !cfg.httpOk.includes(u.hostname)) { u.protocol = 'https:'; send('upgraded', { wc: d.webContentsId, host: u.hostname }); return done({ redirectURL: u.href }); }
-      const bad = unsafe(d.url); if (bad && popupWc.has(d.webContentsId)) { const c = webContents.fromId(d.webContentsId), w = c && BrowserWindow.fromWebContents(c); setImmediate(() => w?.close()); send('stopped', { host: u.hostname }); return done({ cancel: true }); }
+      const bad = unsafe(d.url); if (bad && popupWc.has(d.webContentsId)) { const c = webContents.fromId(d.webContentsId), w = c && BrowserWindow.fromWebContents(c); setImmediate(() => w?.close()); send('stopped', { host: u.hostname, kind: bad.kind }); return done({ cancel: true }); }
       if (bad) { send('danger', { wc: d.webContentsId, url: d.url, host: u.hostname, ...bad }); return done({ cancel: true }); }
       const c = cfg.block && d.method === 'GET' ? trackers.clean(d.url) : null; if (c) return done({ redirectURL: c });
       top.set(d.webContentsId, d.url); return done({});
@@ -228,6 +230,11 @@ Object.assign(api, {
   async 'page.shot'(wc) { const w = need(wc), i = await w.capturePage(); if (i.isEmpty()) throw new Error('empty'); return saveAs(w, 'png', i.toPNG()); },
   async 'page.pdf'(wc) { const w = need(wc); return saveAs(w, 'pdf', await w.printToPDF({ printBackground: true, pageSize: 'A4' })); },
   'page.pip': wc => inPage(need(wc), `(async () => { if (document.pictureInPictureElement) { await document.exitPictureInPicture(); return 'off'; } const v = [...document.querySelectorAll('video')].filter(v => v.videoWidth).sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0]; if (!v) return 'none'; v.disablePictureInPicture = false; await v.requestPictureInPicture(); return 'on'; })()`, true),
+  'page.speed': (wc, r) => inPage(need(wc), `(() => { const v = [...document.querySelectorAll('video,audio')]; for (const x of v) { x.defaultPlaybackRate = x.playbackRate = ${[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].includes(r) ? r : 1}; x.preservesPitch = true; } return v.length; })()`),
+  async 'backup.save'(text) {
+    const r = await dialog.showSaveDialog(win, { title: '控えの保存先', defaultPath: path.join(app.getPath('documents'), `Ground-${new Date().toISOString().slice(0, 10)}.json`), filters: [{ name: 'Groundの控え', extensions: ['json'] }] });
+    if (r.canceled || !r.filePath) return false; await fs.promises.writeFile(r.filePath, String(text)); return true;
+  },
   // 開いているサイトのCookieと保存データだけを消す
   async 'page.forget'(wc) {
     const w = need(wc), u = new URL(w.getURL()); if (!/^https?:$/.test(u.protocol)) throw new Error('nopage');

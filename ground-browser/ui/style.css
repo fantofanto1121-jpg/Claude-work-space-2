@@ -253,3 +253,12 @@ select.no{border-color:var(--mark)!important;color:var(--mark)!important;font-we
 .row .res{flex:none;font-weight:600;color:var(--pink)}.row .res.no{color:var(--mark)}.row>.i{color:var(--mark)}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}#ask small{display:block;color:var(--psub);font-size:12px}
 @media(max-width:560px){#ask{left:16px;right:16px;flex-wrap:wrap}#ask>div{flex:1 0 100%}#ask .btn{flex:1;padding:0 10px}.set .row{flex-wrap:wrap}}
+/* あとで読む、束、集中、QR */
+#sheet>nav{overflow:auto}
+#saved{position:fixed;inset:0;z-index:25}#saved[hidden],#focus[hidden]{display:none}.native:not(.mac) #saved .rtools{padding-right:160px}.mac #saved .rtools{padding-left:96px}.native #saved .rtools{-webkit-app-region:drag}.native #saved .rtools button{-webkit-app-region:no-drag}
+.cards.big2{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}.card{position:relative;display:grid}.card>button:first-child{padding-right:44px;min-height:150px}.card .ib{position:absolute;right:6px;top:6px;display:grid;min-height:0;padding:0;background:none}
+#focus{position:fixed;z-index:14;right:22px;bottom:22px;display:flex;align-items:center;gap:8px;height:38px;padding:0 16px 0 12px;border-radius:19px;background:#2B1C16;color:#FFF8EC;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;box-shadow:0 8px 26px #0005}#focus .i{width:18px;height:18px;color:#E0A35A}
+.fbox{position:relative;border-radius:16px;overflow:hidden;margin:14px 0 18px;height:250px}.pile{display:block;width:100%;height:100%}.fleft{position:absolute;left:18px;top:18px;padding:10px 20px 14px;border-radius:14px;background:#FFFAF0;color:#2B1C16;box-shadow:0 6px 20px #2b1c1633}.fleft b{display:block;font-size:58px;line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}.fleft small{font-size:14px}
+.flabel{display:block;margin:20px 0 6px;font-size:13px;color:var(--psub)}.farea{height:132px;padding:10px 13px;line-height:1.8;resize:vertical;display:block;max-width:420px;color:var(--pink)}
+#sheet .body>.seg{background:var(--ph)}#sheet .body>.seg button{flex:1}#sheet .body>.seg [aria-pressed=true]{background:var(--acc);color:var(--accink)}
+.qr{display:block;width:232px;height:232px;margin:0 auto;border-radius:14px}.tools b{font-size:20px;line-height:1}
