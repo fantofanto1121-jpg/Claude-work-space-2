@@ -9,8 +9,8 @@ const Season = (() => {
   // 桜の花びら。先が割れた形を、傾きに合わせて細く見せる
   function petal(r) { g.beginPath(); g.moveTo(0, r); g.bezierCurveTo(-r * .95, r * .35, -r * .7, -r * .8, -r * .16, -r); g.lineTo(0, -r * .7); g.lineTo(r * .16, -r); g.bezierCurveTo(r * .7, -r * .8, r * .95, r * .35, 0, r); g.fill(); }
   function leaf(r, two) {
-    g.beginPath(); if (two) { g.moveTo(0, r * .55); g.bezierCurveTo(-r * .5, r * .1, -r * 1.1, 0, -r * .95, -r * .55); g.bezierCurveTo(-r * .6, -r * .95, -r * .2, -r * .9, 0, -r * .55); g.bezierCurveTo(r * .2, -r * .9, r * .6, -r * .95, r * .95, -r * .55); g.bezierCurveTo(r * 1.1, 0, r * .5, r * .1, 0, r * .55); } else { g.moveTo(0, r); g.quadraticCurveTo(-r * .72, 0, 0, -r); g.quadraticCurveTo(r * .72, 0, 0, r); } g.fill();
-    g.globalAlpha *= .55; g.lineWidth = Math.max(.7, r * .07); g.beginPath(); g.moveTo(0, r * 1.35); g.lineTo(0, two ? -r * .4 : -r * .8); g.stroke();
+    g.beginPath(); if (two) { g.moveTo(0, r * .75); g.quadraticCurveTo(-r * .3, r * .15, -r * 1.15, -r * .1); g.bezierCurveTo(-r * 1.05, -r * .5, -r * .75, -r * .72, -r * .42, -r * .74); g.quadraticCurveTo(-r * .2, -r * .8, -r * .07, -r * .7); g.lineTo(0, -r * .38); g.lineTo(r * .07, -r * .7); g.quadraticCurveTo(r * .2, -r * .8, r * .42, -r * .74); g.bezierCurveTo(r * .75, -r * .72, r * 1.05, -r * .5, r * 1.15, -r * .1); g.quadraticCurveTo(r * .3, r * .15, 0, r * .75); } else { g.moveTo(0, r); g.quadraticCurveTo(-r * .72, 0, 0, -r); g.quadraticCurveTo(r * .72, 0, 0, r); } g.fill();
+    g.globalAlpha *= .55; g.lineWidth = Math.max(.7, r * .07); g.beginPath(); g.moveTo(0, r * 1.35); g.lineTo(0, two ? r * .5 : -r * .8); g.stroke();
   }
   function paint(dt) {
     g.clearRect(0, 0, w, h); const ink = INK[kind][look];
@@ -24,13 +24,13 @@ const Season = (() => {
       g.restore();
     }
   }
-  const on = () => kind && !document.hidden && document.body.dataset.mode === 'home';
+  const home = () => (document.body.dataset.page || document.body.dataset.mode) === 'home', on = () => kind && !document.hidden && home(); // スマホ版は data-page
   function loop(t) { raf = 0; if (!on()) return; if (t - last >= 30) { paint(Math.min(.1, (t - last) / 1000)); last = t; } raf = requestAnimationFrame(loop); }
-  function run() { if (!c) return; c.hidden = !kind || document.body.dataset.mode !== 'home'; if (!on()) return; if (calm.matches) return paint(0); if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); } }
+  function run() { if (!c) return; c.hidden = !kind || !home(); if (!on()) return; if (calm.matches) return paint(0); if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); } }
   function set(want, now) {
     const k = want === 'auto' ? auto() : NAMES[want] ? want : ''; look = now;
     if (!c && k) { c = document.createElement('canvas'); c.id = 'season'; c.setAttribute('aria-hidden', 'true'); document.getElementById('scene').after(c); g = c.getContext('2d'); size(); addEventListener('resize', () => { size(); run(); }); document.addEventListener('visibilitychange', run); }
-    if (k !== kind) { kind = k; l = k ? Array.from({ length: Math.round({ haru: 26, natsu: 24, aki: 18, fuyu: 70 }[k] * Math.min(1, innerWidth / 1100)) }, () => make(true)) : []; if (!k && g) g.clearRect(0, 0, w, h); } run();
+    if (k !== kind) { kind = k; l = k ? Array.from({ length: Math.round({ haru: 26, natsu: 24, aki: 18, fuyu: 70 }[k] * Math.max(.5, Math.min(1, innerWidth / 1100))) }, () => make(true)) : []; if (!k && g) g.clearRect(0, 0, w, h); } run();
   }
   return { set, run, auto, NAMES };
 })();
