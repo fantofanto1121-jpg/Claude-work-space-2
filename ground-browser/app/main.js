@@ -49,6 +49,9 @@ ipcMain.on('ground-page-dom', (e, x) => {
 });
 
 /* ---------- 閲覧用セッション（スペースごとに分離） ---------- */
+// 途中で例外が出ても必ず返事をする。返事をしないと、その通信は止まったままになる
+const sure = (fallback, f) => (d, done) => { try { f(d, done); } catch (e) { console.error('request', e.message); done(fallback); } };
+const cleaned = new Set(); let dohNow = null;
 const ready = new Set(), top = new Map(), asks = new Map(), privacy = new Privacy();
 function setupSession(part) {
   if (ready.has(part)) return; ready.add(part);
@@ -57,13 +60,15 @@ function setupSession(part) {
   s.protocol.handle('ground-stub', serveStub);
   s.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'page-preload.js') });
   exts.attach(part, s).catch(e => console.error(e));
-  s.webRequest.onBeforeRequest((d, done) => {
+  s.webRequest.onBeforeRequest(sure({}, (d, done) => {
     let u; try { u = new URL(d.url); } catch { return done({}); }
     if (d.resourceType === 'mainFrame') {
       if (u.protocol === 'http:' && !isLocal(u.hostname) && !cfg.httpOk.includes(u.hostname)) { u.protocol = 'https:'; send('upgraded', { wc: d.webContentsId, host: u.hostname }); return done({ redirectURL: u.href }); }
       const bad = unsafe(d.url); if (bad && popupWc.has(d.webContentsId)) { const c = webContents.fromId(d.webContentsId), w = c && BrowserWindow.fromWebContents(c); setImmediate(() => w?.close()); send('stopped', { host: u.hostname, kind: bad.kind }); return done({ cancel: true }); }
       if (bad) { send('danger', { wc: d.webContentsId, url: d.url, host: u.hostname, ...bad }); return done({ cancel: true }); }
-      const c = cfg.block && d.method === 'GET' ? trackers.clean(d.url) : null; if (c) return done({ redirectURL: c });
+      // 外した引数をサイトが付け直してきたら、二度目は外さない。外し続けると行き来が終わらない
+      const c = cfg.block && d.method === 'GET' && !cleaned.has(d.id) ? trackers.clean(d.url) : null; if (c) { cleaned.add(d.id); if (cleaned.size > 200) cleaned.delete(cleaned.values().next().value); return done({ redirectURL: c }); }
+      if (d.method !== 'GET') send('posted', { wc: d.webContentsId, url: d.url });
       top.set(d.webContentsId, d.url); return done({});
     }
     if (!/^(https?|wss?):$/.test(u.protocol)) return done({});
@@ -75,18 +80,18 @@ function setupSession(part) {
     if (hit?.exception || !(cat || hit?.match || hit?.redirect)) return done(hit?.rewrite?.url && d.method === 'GET' ? { redirectURL: hit.rewrite.url } : {});
     send('blocked', { wc: d.webContentsId, host: u.hostname, cat: cat || '広告・追跡', site: host });
     done(hit?.redirect ? { redirectURL: stub(hit.redirect) } : { cancel: true });
-  });
+  }));
   // 第三者Cookieは送らず、受け取らない
   const third = d => { if (d.resourceType === 'mainFrame') return false; const page = top.get(d.webContentsId); if (!page || siteOf(page) === siteOf(d.url)) return false; const own = privacy.own(hostOf(page), 'cookie3'); return own ? own === 'deny' : cfg.block && !cfg.relaxed.includes(new URL(page).hostname) && privacy.decide(part, hostOf(page), 'cookie3') === 'deny'; };
   const hides = (url, kind) => /^https?:/.test(url || '') && privacy.decide(part, hostOf(url), kind) === 'deny';
-  s.webRequest.onBeforeSendHeaders((d, done) => { const h = d.requestHeaders; h.DNT = '1'; h['Sec-GPC'] = '1'; if (third(d)) for (const k in h) if (/^cookie$/i.test(k)) delete h[k];
+  s.webRequest.onBeforeSendHeaders(sure({ cancel: true }, (d, done) => { const h = d.requestHeaders; h.DNT = '1'; h['Sec-GPC'] = '1'; if (third(d)) for (const k in h) if (/^cookie$/i.test(k)) delete h[k];
     for (const k in h) if (/^referer$/i.test(k) && siteOf(h[k]) !== siteOf(d.url) && hides(h[k], 'referrer')) delete h[k]; // 来た元のアドレス
     const page = d.resourceType === 'mainFrame' ? d.url : top.get(d.webContentsId); if (hides(page, 'device')) for (const k in h) if (/^accept-language$/i.test(k)) h[k] = h[k].split(/[,;]/)[0];
-    done({ requestHeaders: h }); });
-  s.webRequest.onHeadersReceived((d, done) => { const h = d.responseHeaders; if (third(d)) for (const k in h) if (/^set-cookie$/i.test(k)) delete h[k];
+    done({ requestHeaders: h }); }));
+  s.webRequest.onHeadersReceived(sure({ cancel: true }, (d, done) => { const h = d.responseHeaders; if (third(d)) for (const k in h) if (/^set-cookie$/i.test(k)) delete h[k];
     if (d.resourceType === 'mainFrame' && guarded(d.url)) { const csp = lists.engine?.getCSPDirectives(ask(d, d.url)); if (csp) h['Content-Security-Policy'] = [...(h['Content-Security-Policy'] || h['content-security-policy'] || []), csp]; }
     if (/^(main|sub)Frame$/.test(d.resourceType) && hides(d.url, 'referrer')) { for (const k in h) if (/^referrer-policy$/i.test(k)) delete h[k]; h['Referrer-Policy'] = ['same-origin']; } // ページの中から読める値も空にする
-    done({ responseHeaders: h }); });
+    done({ responseHeaders: h }); }));
   const SAFE = ['fullscreen', 'clipboard-sanitized-write', 'pointerLock'];
   s.setPermissionRequestHandler((wc, perm, done, det) => {
     if (SAFE.includes(perm)) return done(true); const kinds = kindsOf(perm, det.mediaTypes); if (!kinds) return done(false);
@@ -156,7 +161,7 @@ const api = {
   'refused.open': async id => { const r = refused.get(id); if (!r) return false; await shell.openExternal(r.url); if (popupWc.has(r.wc)) BrowserWindow.fromWebContents(webContents.fromId(r.wc))?.close(); return true; },
   config(c) {
     cfg = { ...cfg, ...c };
-    app.configureHostResolver(DOH[cfg.doh] ? { secureDnsMode: 'secure', secureDnsServers: [DOH[cfg.doh]] } : { secureDnsMode: 'off' });
+    if (dohNow !== cfg.doh) { dohNow = cfg.doh; app.configureHostResolver(DOH[cfg.doh] ? { secureDnsMode: 'secure', secureDnsServers: [DOH[cfg.doh]] } : { secureDnsMode: 'off' }); } // 変わったときだけ。設定のたびに名前解決をやり直させない
     if (c.privacy) { privacy.set(c.privacy); for (const w of webContents.getAllWebContents()) if (w.getType() === 'webview' || popupWc.has(w.id)) placeAt(w); }
     startUpdates(); return { trackers: trackers.size, osKey: osKey(), lists: listState(), update: updater.state, device: os.hostname().replace(/\.local$/, '') };
   },

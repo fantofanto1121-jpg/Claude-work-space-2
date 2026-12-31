@@ -65,7 +65,7 @@ function toUrl(q) {
 }
 function go(url, { tab = cur(), fresh: f = false, back = false, push = true } = {}) {
   if (f || !tab) { const t = newTab(tab?.space || S.space); const i = S.tabs.indexOf(tab); S.tabs.splice(i < 0 ? S.tabs.length : i + 1, 0, t); if (!back) S.active[t.space] = t.id; tab = t; }
-  closeReader(tab); document.getElementById('e-' + tab.id)?.remove(); tab.url = url; tab.sleep = false; tab.error = null; tab.title = hostOf(url); tab.used = Date.now();
+  closeReader(tab); again1.delete(tab.id); posted.delete(tab.id); document.getElementById('e-' + tab.id)?.remove(); tab.url = url; tab.sleep = false; tab.error = null; tab.title = hostOf(url); tab.used = Date.now();
   if (push) { tab.hist = tab.hist.slice(0, tab.at + 1); tab.hist.push(url); tab.at = tab.hist.length - 1; }
   if (DEMO) { const p = SAMPLE.get(url); if (p) tab.title = p[0]; record(tab); }
   if (DEMO && S.set.danger && url.startsWith('https://amazom.example') && !live.ok.includes('amazom.example')) { tab.title = '警告'; tab.danger = { host: 'amazom.example', kind: 'like', of: 'amazon.co.jp', url }; tab.error = { code: '', url }; view(tab)?.remove(); fail(tab); render(); return; }
@@ -91,24 +91,50 @@ function mount(t, load) {
   on('did-start-loading', () => { t.loading = true; try { t.wc = v.getWebContentsId(); } catch {} renderTabs(); });
   on('did-stop-loading', () => { t.loading = false; renderTabs(); renderBar(); });
   on('page-title-updated', e => { t.title = e.title; if (S.history[0]?.url === t.url) S.history[0].title = e.title; renderTabs(); save(); });
-  on('did-start-navigation', e => { if (e.isMainFrame && !e.isInPlace) { live.per.set(t.id, 0); closeReader(t); t.error = null; if (t.danger && t.danger.url !== e.url) t.danger = null; document.getElementById('e-' + t.id)?.remove(); } });
-  on('did-navigate', e => { if (!/^https?:/.test(e.url)) return; const was = t.seen; t.seen = t.url = e.url; if (was && hostOf(was) !== hostOf(e.url)) sweep(t.space, was); t.title = v.getTitle() || hostOf(e.url); record(t); render(); });
+  on('did-start-navigation', e => { if (e.isMainFrame && !e.isInPlace) { live.per.set(t.id, 0); closeReader(t); if (t.danger && t.danger.url !== e.url) t.danger = null; if (!again1.get(t.id)?.busy) { t.error = null; document.getElementById('e-' + t.id)?.remove(); } } });
+  on('did-navigate', e => { if (!/^https?:/.test(e.url)) return; again1.delete(t.id); posted.delete(t.id); t.error = null; document.getElementById('e-' + t.id)?.remove(); if (e.url.startsWith('https:') && t.upgraded === hostOf(e.url)) t.upgraded = null; const was = t.seen; t.seen = t.url = e.url; if (was && hostOf(was) !== hostOf(e.url)) sweep(t.space, was); t.title = v.getTitle() || hostOf(e.url); record(t); render(); });
   on('did-navigate-in-page', e => { if (e.isMainFrame && /^https?:/.test(e.url)) { if (e.url.split('#')[0] !== t.url.split('#')[0]) closeReader(t); t.url = e.url; renderBar(); save(); } });
-  on('did-fail-load', e => { if (!e.isMainFrame || e.errorCode === -3) return; t.error = { code: e.errorDescription, url: e.validatedURL || t.url }; fail(t); render(); });
-  on('render-process-gone', () => { t.error = { code: '表示の処理が止まりました', url: t.url }; fail(t); render(); });
+  on('did-fail-load', e => { if (!e.isMainFrame || e.errorCode === -3) return; t.error = { code: e.errorDescription, url: e.validatedURL || t.url }; retry(t); fail(t); render(); });
+  on('render-process-gone', e => { if (e.details?.reason === 'clean-exit') return; t.error = { code: 'CRASHED', url: t.url }; retry(t); fail(t); render(); });
   on('found-in-page', () => {}); on('enter-html-full-screen', () => body.classList.add('full')); on('leave-html-full-screen', () => body.classList.remove('full'));
   on('focus', () => { closePop(); if (cur() !== t && pair()?.includes(t)) select(t.id); });
   $('#views').append(v);
 }
+// 一時的な失敗は、少し待って自分でやり直す。送信したページは二重送信になるので、やり直さない
+const again1 = new Map(), posted = new Map(), WAITS = [1000, 3000, 8000];
+const OFFLINE = /INTERNET_DISCONNECTED|NETWORK_CHANGED|NETWORK_IO_SUSPENDED|ADDRESS_UNREACHABLE|NAME_NOT_RESOLVED|NAME_RESOLUTION|DNS_|PROXY|TUNNEL/, BRIEF = /CONNECTION_(REFUSED|RESET|CLOSED|ABORTED|FAILED|TIMED_OUT)|EMPTY_RESPONSE|TIMED_OUT|QUIC|HTTP2|CRASHED/;
+const noTls = t => t.upgraded === hostOf(t.error.url) && !OFFLINE.test(t.error.code) && t.error.code !== 'CRASHED';
+function retry(t) {
+  const x = t.error, r = again1.get(t.id)?.url === x.url ? again1.get(t.id) : { url: x.url, n: 0 }; r.busy = false; again1.set(t.id, r);
+  if (t.danger || noTls(t) || posted.get(t.id) === x.url || !(OFFLINE.test(x.code) || BRIEF.test(x.code)) || r.n >= (x.code === 'CRASHED' ? 1 : WAITS.length)) return;
+  if (!navigator.onLine) { x.wait = 'net'; return; }
+  x.wait = 'soon'; setTimeout(() => { if (t.error === x) rerun(t); }, WAITS[r.n]);
+}
+function rerun(t) { const r = again1.get(t.id), v = view(t); if (!r || !v || !S.tabs.includes(t)) return; r.n++; r.busy = true; v.src = t.error.url; }
+addEventListener('online', () => setTimeout(() => { for (const t of S.tabs) if (t.error && !t.danger && posted.get(t.id) !== t.error.url && (OFFLINE.test(t.error.code) || BRIEF.test(t.error.code)) && again1.has(t.id)) { again1.get(t.id).n = 0; rerun(t); } }, 800));
+// 何が起きたかと、次にできること
+function whyFail(t, h) {
+  const c = t.error.code, doh = S.set.doh !== 'os';
+  if (!navigator.onLine || /INTERNET_DISCONNECTED|NETWORK_IO_SUSPENDED/.test(c)) return ['インターネットにつながっていません', '端末のWi-Fiや有線の接続を確かめてください。'];
+  if (/NAME_NOT_RESOLVED|NAME_RESOLUTION|DNS_/.test(c)) return ['サイトの場所が見つかりません', doh ? `${h} の場所を、設定で選んだ問い合わせ先から得られませんでした。続くときは、設定の「名前解決」を「OSの設定に従う」に戻してください。` : `${h} というアドレスが見つかりません。つづりを確かめてください。ほかのサイトも開けないときは、ネットワークの問題です。`];
+  if (/PROXY|TUNNEL/.test(c)) return ['プロキシにつながりません', '端末のプロキシかVPNの設定を確かめてください。'];
+  if (/TOO_MANY_REDIRECTS/.test(c)) return ['行き先が定まりません', `${h} が転送を繰り返しています。工具のボタンの「このサイトのデータを消す」で直ることがあります。`];
+  if (/CERT|SSL/.test(c)) return ['安全な接続を確かめられません', `${h} の証明書か暗号化に問題があります。端末の日付と時刻がずれているときにも起きます。`];
+  if (/BLOCKED_BY/.test(c)) return ['このページは止められました', `${h} への接続が、保護機能か拡張機能、またはサイト側の設定で止められました。`];
+  if (/TIMED_OUT/.test(c)) return ['返事がありません', `${h} から時間内に返事がありませんでした。混み合っているか、接続が不安定です。`];
+  if (/REFUSED|RESET|CLOSED|EMPTY_RESPONSE|CONNECTION|QUIC|HTTP2|NETWORK_CHANGED|UNREACHABLE/.test(c)) return ['接続が途中で切れました', `${h} との接続が続きませんでした。サイト側が止まっているか、接続が不安定です。`];
+  if (c === 'CRASHED') return ['ページの表示が止まりました', '通信ではなく、ページを表示する処理の問題です。ほかのタブには影響しません。'];
+  return ['ページを開けませんでした', `${h} を開けませんでした。`];
+}
 function fail(t) {
   document.getElementById('e-' + t.id)?.remove();
-  const d = document.createElement('div'), h = hostOf(t.error.url), up = t.upgraded === h; d.id = 'e-' + t.id; d.className = 'err-page';
+  const d = document.createElement('div'), h = hostOf(t.error.url), up = noTls(t), [head, text] = whyFail(t, h); d.id = 'e-' + t.id; d.className = 'err-page';
   if (t.danger && t.danger.host === h) {
     const g = t.danger; d.className += ' stop';
     if (g.kind === 'focus') { d.innerHTML = `${icon('focus')}<h1>いまは集中する時間です</h1><p>${esc(h)} は、自分で「開かない」と決めたサイトです。${clockAt(S.focus.until)}に終わります。</p><div class="acts"><button class="btn" data-do="leave">戻る</button><button class="btn q" data-do="focus">集中の画面を開く</button></div>`; $('#views').append(d); return; } d.innerHTML = `${icon('shield')}<h1>${g.kind === 'list' ? '危険なサイトとして報告されています' : 'よく似た別のサイトです'}</h1><p>${g.kind === 'list' ? `${esc(h)} は、偽サイトの公開一覧に載っています。パスワードやカード番号を盗む目的で作られた恐れがあります。` : `開こうとしているのは <b>${esc(h)}</b> です。${esc(g.of)} とは別のサイトです。リンクから来た場合は、だまされていないか確かめてください。`}</p><p>判定は端末の中で行いました。このアドレスはどこにも送っていません。</p><div class="acts"><button class="btn" data-do="leave">開かずに戻る</button>${g.kind === 'like' ? `<button class="btn q" data-do="goreal:${esc(g.of)}">${esc(g.of)} を開く</button>` : ''}<button class="btn q" data-do="risk">それでも開く</button></div>`;
     $('#views').append(d); return;
   }
-  d.innerHTML = `<h1>${up ? 'このサイトは暗号化されていません' : 'ページを開けませんでした'}</h1><p>${up ? `${esc(h)} に HTTPS で接続できませんでした。HTTP で続けると、途中の経路で内容を見られたり書き換えられたりする恐れがあります。` : `${esc(h)} に接続できません。アドレスとネットワークを確かめてください。`}</p><p>${esc(t.error.code)}</p><div class="acts"><button class="btn" data-do="reload">もう一度試す</button>${up ? `<button class="btn q" data-do="http" data-v="${esc(h)}">HTTPで続ける</button>` : ''}</div>`;
+  d.innerHTML = `<h1>${up ? 'このサイトは暗号化されていません' : head}</h1><p>${up ? `${esc(h)} に HTTPS で接続できませんでした。HTTP で続けると、途中の経路で内容を見られたり書き換えられたりする恐れがあります。` : `${esc(text)}`}</p>${up ? '' : t.error.wait ? `<p class="wait" role="status">${t.error.wait === 'net' ? 'つながり次第、自動で開き直します' : '自動でもう一度試しています'}</p>` : posted.get(t.id) === t.error.url ? '<p>入力した内容を送る途中で切れました。二重に送らないよう、自動ではやり直しません。届いたかどうかを先に確かめてください。</p>' : ''}<p><small>${esc(t.error.code)}</small></p><div class="acts"><button class="btn" data-do="reload">もう一度試す</button>${up ? `<button class="btn q" data-do="http" data-v="${esc(h)}">HTTPで続ける</button>` : ''}</div>`;
   $('#views').append(d);
 }
 function select(id) { const t = S.tabs.find(x => x.id === id); if (!t) return; S.space = t.space; S.active[t.space] = id; t.used = Date.now(); t.sleep = false; if (innerWidth <= 560) S.wide = false; mount(t); render(); }
@@ -450,7 +476,7 @@ function closePalette() { $('#palette').hidden = true; if (!sheetNow) $('#veil')
 
 /* ===== 操作 ===== */
 function relax(h) { S.relaxed = S.relaxed.includes(h) ? S.relaxed.filter(x => x !== h) : [...S.relaxed, h]; }
-async function reload() { const t = cur(); if (!t?.url) return; if (DEMO || !view(t)) return mount(t, true); t.error ? (t.error = null, document.getElementById('e-' + t.id)?.remove(), view(t).src = t.url, render()) : view(t).reload(); }
+async function reload() { const t = cur(); if (!t?.url) return; again1.delete(t.id); if (DEMO || !view(t)) return mount(t, true); t.error ? (t.error = null, document.getElementById('e-' + t.id)?.remove(), view(t).src = t.url, render()) : view(t).reload(); }
 const zoom = d => { const v = view(cur()); if (!DEMO && v) v.setZoomLevel(d === 0 ? 0 : v.getZoomLevel() + d * .5); };
 const cycle = d => { const l = inSpace(); select(l[(l.indexOf(cur()) + d + l.length) % l.length].id); };
 async function act(cmd, el) {
@@ -621,6 +647,7 @@ const byWc = id => S.tabs.find(t => t.wc === id);
 let dirty; const later = () => { dirty ||= setTimeout(() => { dirty = 0; renderBar(); save(); }, 300); };
 host?.on((type, d) => {
   if (type === 'blocked') { S.counts[day()] = (S.counts[day()] || 0) + 1; const t = byWc(d.wc); if (t) live.per.set(t.id, (live.per.get(t.id) || 0) + 1); if (t?.space !== 'private') { const x = live.log.find(y => y.host === d.host && y.site === d.site); x ? x.n++ : live.log.unshift({ ...d, n: 1 }); live.log.length = Math.min(live.log.length, 500); } later(); }
+  if (type === 'posted') { const t = byWc(d.wc); if (t) posted.set(t.id, d.url); }
   if (type === 'upgraded') { const t = byWc(d.wc) || cur(); if (t) t.upgraded = d.host; }
   if (type === 'danger') { const t = byWc(d.wc) || cur(); if (t) { t.danger = d; t.error = { code: '', url: d.url }; t.title = '警告'; fail(t); render(); } }
   if (type === 'stopped') toast(d.kind === 'focus' ? `集中する時間なので開きませんでした: ${d.host}` : `危険なサイトの窓を止めました: ${d.host}`);
