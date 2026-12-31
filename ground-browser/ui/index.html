@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>グラウンド</title>
+<meta name="claude:search" content="グラウンドというブラウザの画面を触って試せる試作。地層、夕暮れ、等高線の三つの景色を切り替え、タブ、スペース、コマンドバー、保護の記録、暗号化した金庫を操作できる。見本のページだけを開く体験版で、web browser prototype / new tab page mockup でもある。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-look="strata" data-mode="home" data-tabs="top">
+<div id="scene" aria-hidden="true"></div>
+<div id="grain" aria-hidden="true"></div>
+<div id="app">
+  <nav id="tabs" aria-label="タブ"></nav>
+  <div id="bar"></div>
+  <main id="stage"><section id="home"></section><section id="views" aria-label="ページ"></section></main>
+</div>
+<div id="ask" role="alertdialog" aria-label="許可の確認" hidden></div>
+<div id="find" hidden><input id="find-q" aria-label="ページ内を検索" placeholder="ページ内を検索"><button data-do="findnext">次へ</button><button data-do="findclose">閉じる</button></div>
+<div id="pop" hidden></div>
+<div id="veil" hidden></div>
+<div id="sheet" role="dialog" aria-modal="true" aria-label="手元" hidden></div>
+<div id="palette" role="dialog" aria-modal="true" aria-label="コマンドバー" hidden></div>
+<div id="toast" role="status"></div>
+<script src="vendor/argon2.umd.min.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/vault-core.js"></script>
+<script src="js/samples.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
