@@ -219,3 +219,7 @@ body.full #tabs,body.full #bar{display:none}body.full #views{inset:0;border-radi
 /* 名前のロゴ文字 */
 @font-face{font-family:"Ground Logo";src:url(fonts/Syne-Ground.woff2) format("woff2");font-weight:800;font-display:block}
 .wm,[data-look] #home h1.wm{font-family:"Ground Logo","Noto Sans JP",sans-serif;font-weight:800;letter-spacing:-.005em;margin-right:0}
+.err-page.stop>.i{width:46px;height:46px;color:var(--mark);margin-bottom:10px}
+.says{margin:0 0 16px;padding-left:1.3em}.says li{margin:5px 0}
+.form .seg{margin:0}
+@media(max-width:760px){#sheet .cx{right:0;top:0;width:56px;height:62px;border-radius:0;background:var(--ph)}#sheet .cx:hover{background:var(--ph)}}

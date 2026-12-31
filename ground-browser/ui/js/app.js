@@ -15,7 +15,7 @@ const TILES = [['mail', 'メール', 'https://mail.google.com/', 'https://mail.e
 const SPACES = [['work', '仕事'], ['school', '学校'], ['hobby', '趣味'], ['private', '記録しない']];
 const newTab = (space, url = '', title = '') => ({ id: uid(), space, url, title, c: COLORS[Math.floor(Math.random() * COLORS.length)], used: Date.now(), sleep: false, hist: url ? [url] : [], at: 0 });
 function fresh() {
-  const s = { v: 1, look: 'strata', pos: 'auto', wide: false, space: 'work', tabs: [], active: {}, marks: [], history: [], counts: {}, relaxed: [], httpOk: [], tiles: TILES.map(t => [t[0], t[1], DEMO ? t[3] : t[2]]), set: { engine: 'duckduckgo', block: true, sleepMin: 30, memMB: 2048, doh: 'os', autolock: 5 } };
+  const s = { v: 1, look: 'strata', pos: 'auto', wide: false, space: 'work', tabs: [], active: {}, marks: [], history: [], counts: {}, relaxed: [], httpOk: [], tiles: TILES.map(t => [t[0], t[1], DEMO ? t[3] : t[2]]), set: { engine: 'duckduckgo', block: true, sleepMin: 30, memMB: 2048, doh: 'os', autolock: 5, danger: true, update: 'install' }, dead: {}, prefsT: 0, dangerOk: [] };
   const t = newTab('work'); t.c = COLORS[0]; s.tabs.push(t); s.active.work = t.id;
   if (DEMO) {
     [['https://library.example/', '海辺の町の図書館', 1], ['https://memo.example/', '研究メモ', 2], ['https://route.example/', '駅から会場まで', 3]].forEach(([u, n, c]) => { const x = newTab('work', u, n); x.c = COLORS[c]; s.tabs.push(x); });
@@ -28,18 +28,18 @@ function fresh() {
 const KEY = 'ground-state-1'; let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch {}
 if (!S || S.v !== 1 || !S.tabs?.length) S = fresh();
-S.set = { ...fresh().set, ...S.set };
+S.set = { ...fresh().set, ...S.set }; S.dead ||= {}; S.prefsT ||= 0; S.dangerOk ||= [];
 let saving; const save = () => { clearTimeout(saving); saving = setTimeout(saveNow, 150); };
 const saveNow = () => { const o = { ...S, tabs: S.tabs.filter(t => t.space !== 'private').map(({ id, space, url, title, c, used, hist, at }) => ({ id, space, url, title, c, used, hist: DEMO ? hist : [], at })), space: S.space === 'private' ? 'work' : S.space }; try { localStorage.setItem(KEY, JSON.stringify(o)); } catch {} };
 addEventListener('pagehide', saveNow);
 
-const live = { log: DEMO ? SAMPLE.blocked.map(([h, cat], i) => ({ host: h, cat, site: 'library.example', n: [41, 33, 27, 12, 9, 6][i] })) : [], own: new Map(), mem: 0, trackers: 0, osKey: true, closed: [], per: new Map() };
+const live = { log: DEMO ? SAMPLE.blocked.map(([h, cat], i) => ({ host: h, cat, site: 'library.example', n: [41, 33, 27, 12, 9, 6][i] })) : [], own: new Map(), mem: 0, trackers: 0, osKey: true, lists: null, update: null, sync: null, peers: [], exts: [], device: '', ok: [], closed: [], per: new Map() };
 const cur = () => S.tabs.find(t => t.id === S.active[S.space]);
 const inSpace = () => S.tabs.filter(t => t.space === S.space);
 const view = t => t && document.getElementById('v-' + t.id);
 const week = () => { let n = 0; for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); n += S.counts[day(d)] || 0; } return n; };
 const toast = m => { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); };
-const syncHost = () => host?.call('config', { block: S.set.block, relaxed: S.relaxed, httpOk: S.httpOk, doh: S.set.doh, autolock: +S.set.autolock });
+const syncHost = () => host?.call('config', { block: S.set.block, relaxed: S.relaxed, httpOk: S.httpOk, doh: S.set.doh, autolock: +S.set.autolock, danger: S.set.danger, dangerOk: [...S.dangerOk, ...live.ok], update: S.set.update });
 
 /* ===== 金庫への窓口 ===== */
 const vault = host ? new Proxy({}, { get: (_, k) => (...a) => host.call('vault.' + k, ...a) }) : (() => {
@@ -51,7 +51,7 @@ const vault = host ? new Proxy({}, { get: (_, k) => (...a) => host.call('vault.'
     fill: async (_, id) => { const it = (await v.candidates(cur().url)).find(i => i.id === id), p = view(cur())?.querySelector('input[type=password]'); if (!it || !p) return false; view(cur()).querySelector('#s-user').value = it.user; p.value = await v.reveal(id); return true; },
   };
 })();
-const vErr = e => /wrong/.test(e.message) ? '合っていません。もう一度確かめてください。' : /short/.test(e.message) ? '10文字以上にしてください。' : /no-device-key/.test(e.message) ? 'この端末の鍵が見つかりません。復旧コードで開いてください。' : /locked/.test(e.message) ? '金庫が施錠されています。' : 'うまくいきませんでした。' + (/denied|exists/.test(e.message) ? '' : ` (${e.message})`);
+const vErr = e => /wrong/.test(e.message) ? '合っていません。もう一度確かめてください。' : /short/.test(e.message) ? '10文字以上にしてください。' : /no-device-key/.test(e.message) ? 'この端末の鍵が見つかりません。復旧コードで開いてください。' : /locked/.test(e.message) ? '金庫が施錠されています。' : 'うまくいきませんでした。' + (/denied|exists/.test(e.message) ? '' : ` (${e.message.replace(/^.*Error: /, '')})`);
 
 /* ===== ページを開く ===== */
 function toUrl(q) {
@@ -62,9 +62,10 @@ function toUrl(q) {
 }
 function go(url, { tab = cur(), fresh: f = false, back = false, push = true } = {}) {
   if (f || !tab) { const t = newTab(tab?.space || S.space); const i = S.tabs.indexOf(tab); S.tabs.splice(i < 0 ? S.tabs.length : i + 1, 0, t); if (!back) S.active[t.space] = t.id; tab = t; }
-  tab.url = url; tab.sleep = false; tab.error = null; tab.title = hostOf(url); tab.used = Date.now();
+  document.getElementById('e-' + tab.id)?.remove(); tab.url = url; tab.sleep = false; tab.error = null; tab.title = hostOf(url); tab.used = Date.now();
   if (push) { tab.hist = tab.hist.slice(0, tab.at + 1); tab.hist.push(url); tab.at = tab.hist.length - 1; }
   if (DEMO) { const p = SAMPLE.get(url); if (p) tab.title = p[0]; record(tab); }
+  if (DEMO && S.set.danger && url.startsWith('https://amazom.example') && !live.ok.includes('amazom.example')) { tab.title = '警告'; tab.danger = { host: 'amazom.example', kind: 'like', of: 'amazon.co.jp', url }; tab.error = { code: '', url }; view(tab)?.remove(); fail(tab); render(); return; }
   mount(tab, true); render();
 }
 function record(t) { if (t.space === 'private' || !t.url || S.history[0]?.url === t.url) return; S.history.unshift({ url: t.url, title: t.title, t: Date.now() }); S.history.length = Math.min(S.history.length, 2000); save(); }
@@ -81,11 +82,11 @@ function mount(t, load) {
   if (v) return;
   v = document.createElement('webview'); v.id = 'v-' + t.id; v.setAttribute('partition', t.space === 'private' ? 'private' : 'persist:space-' + t.space); v.setAttribute('allowpopups', ''); v.setAttribute('plugins', ''); v.src = t.url;
   const on = (n, f) => v.addEventListener(n, f);
-  on('dom-ready', () => { t.wc = v.getWebContentsId(); });
+  for (const n of ['did-attach', 'dom-ready']) on(n, () => { try { t.wc = v.getWebContentsId(); } catch {} });
   on('did-start-loading', () => { t.loading = true; try { t.wc = v.getWebContentsId(); } catch {} renderTabs(); });
   on('did-stop-loading', () => { t.loading = false; renderTabs(); renderBar(); });
   on('page-title-updated', e => { t.title = e.title; if (S.history[0]?.url === t.url) S.history[0].title = e.title; renderTabs(); save(); });
-  on('did-start-navigation', e => { if (e.isMainFrame && !e.isInPlace) { live.per.set(t.id, 0); t.error = null; document.getElementById('e-' + t.id)?.remove(); } });
+  on('did-start-navigation', e => { if (e.isMainFrame && !e.isInPlace) { live.per.set(t.id, 0); t.error = null; if (t.danger && t.danger.url !== e.url) t.danger = null; document.getElementById('e-' + t.id)?.remove(); } });
   on('did-navigate', e => { if (!/^https?:/.test(e.url)) return; t.url = e.url; t.title = v.getTitle() || hostOf(e.url); record(t); render(); });
   on('did-navigate-in-page', e => { if (e.isMainFrame && /^https?:/.test(e.url)) { t.url = e.url; renderBar(); save(); } });
   on('did-fail-load', e => { if (!e.isMainFrame || e.errorCode === -3) return; t.error = { code: e.errorDescription, url: e.validatedURL || t.url }; fail(t); render(); });
@@ -97,6 +98,10 @@ function mount(t, load) {
 function fail(t) {
   document.getElementById('e-' + t.id)?.remove();
   const d = document.createElement('div'), h = hostOf(t.error.url), up = t.upgraded === h; d.id = 'e-' + t.id; d.className = 'err-page';
+  if (t.danger && t.danger.host === h) {
+    const g = t.danger; d.className += ' stop'; d.innerHTML = `${icon('shield')}<h1>${g.kind === 'list' ? '危険なサイトとして報告されています' : 'よく似た別のサイトです'}</h1><p>${g.kind === 'list' ? `${esc(h)} は、偽サイトの公開一覧に載っています。パスワードやカード番号を盗む目的で作られた恐れがあります。` : `開こうとしているのは <b>${esc(h)}</b> です。${esc(g.of)} とは別のサイトです。リンクから来た場合は、だまされていないか確かめてください。`}</p><p>判定は端末の中で行いました。このアドレスはどこにも送っていません。</p><div class="acts"><button class="btn" data-do="leave">開かずに戻る</button>${g.kind === 'like' ? `<button class="btn q" data-do="goreal:${esc(g.of)}">${esc(g.of)} を開く</button>` : ''}<button class="btn q" data-do="risk">それでも開く</button></div>`;
+    $('#views').append(d); return;
+  }
   d.innerHTML = `<h1>${up ? 'このサイトは暗号化されていません' : 'ページを開けませんでした'}</h1><p>${up ? `${esc(h)} に HTTPS で接続できませんでした。HTTP で続けると、途中の経路で内容を見られたり書き換えられたりする恐れがあります。` : `${esc(h)} に接続できません。アドレスとネットワークを確かめてください。`}</p><p>${esc(t.error.code)}</p><div class="acts"><button class="btn" data-do="reload">もう一度試す</button>${up ? `<button class="btn q" data-do="http" data-v="${esc(h)}">HTTPで続ける</button>` : ''}</div>`;
   $('#views').append(d);
 }
@@ -119,7 +124,7 @@ function history1(d) {
 const can = d => { const t = cur(); if (!t?.url) return false; if (DEMO) return d < 0 ? t.at > 0 : t.at < t.hist.length - 1; try { return d < 0 ? view(t).canGoBack() : view(t).canGoForward(); } catch { return false; } };
 
 /* ===== 検索、アドレス、コマンドの共通部品 ===== */
-const CMDS = [['plus', '新しいタブ', 'new', 'T'], ['close', 'このタブを閉じる', 'close', 'W'], ['reload', '再読み込み', 'reload', 'R'], ['moon', '使っていないタブを休止', 'sleepall'], ['shield', 'このサイトを修復、または保護を戻す', 'repair'], ['shield', '保護の記録', 'guard'], ['key', '金庫', 'vault'], ['lock', '金庫を施錠', 'vlock'], ['bookmark', 'ブックマーク', 'marks'], ['bookmark', 'このページをブックマーク', 'star', 'D'], ['clock', '履歴', 'history', 'H'], ['gear', '設定', 'settings', ','],
+const CMDS = [['plus', '新しいタブ', 'new', 'T'], ['close', 'このタブを閉じる', 'close', 'W'], ['reload', '再読み込み', 'reload', 'R'], ['moon', '使っていないタブを休止', 'sleepall'], ['shield', 'このサイトを修復、または保護を戻す', 'repair'], ['shield', '保護の記録', 'guard'], ['key', '金庫', 'vault'], ['lock', '金庫を施錠', 'vlock'], ['bookmark', 'ブックマーク', 'marks'], ['bookmark', 'このページをブックマーク', 'star', 'D'], ['clock', '履歴', 'history', 'H'], ['puzzle', '拡張機能', 'exts'], ['sync', '端末間の同期', 'syncs'], ['sync', 'いますぐ同期', 'syncnow'], ['gear', '設定', 'settings', ','],
   ...Object.entries(LOOKS).map(([k, [n]]) => ['layers', `景色: ${n}`, 'look:' + k]), ...SPACES.map(([k, n]) => ['window', `スペース: ${n}`, 'space:' + k]), ['window', 'タブを上に置く', 'pos:top'], ['window', 'タブを左に置く（縦タブ）', 'pos:left'], ['window', 'タブを下に置く', 'pos:bottom'], ['window', 'タブの位置を景色に合わせる', 'pos:auto']];
 function lookup(q, all) {
   const k = q.trim().toLowerCase(), hit = (...s) => s.some(x => String(x).toLowerCase().includes(k)), out = [];
@@ -205,7 +210,7 @@ const looks = () => `<div class="looks">${Object.entries(LOOKS).map(([k, [n]]) =
 const mk = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 function menuPop(el) {
   const m = (i, l, d, k = '') => `<button class="mi" data-do="${d}">${icon(i)}${l}${k ? `<kbd>${k}</kbd>` : ''}</button>`;
-  pop(el, `<h2>景色</h2>${looks()}<h2>スペース</h2><div class="seg" style="margin-top:8px">${SPACES.map(([k, n]) => `<button data-do="space:${k}" aria-pressed="${k === S.space}">${n}</button>`).join('')}</div>${m('search', 'コマンドバー', 'palette', mk + 'K')}${m('shield', '保護の記録', 'guard')}${m('key', '金庫', 'vault')}${m('bookmark', 'ブックマーク', 'marks')}${m('clock', '履歴', 'history')}${m('gear', '設定', 'settings')}`);
+  pop(el, `<h2>景色</h2>${looks()}<h2>スペース</h2><div class="seg" style="margin-top:8px">${SPACES.map(([k, n]) => `<button data-do="space:${k}" aria-pressed="${k === S.space}">${n}</button>`).join('')}</div>${m('search', 'コマンドバー', 'palette', mk + 'K')}${m('shield', '保護の記録', 'guard')}${m('key', '金庫', 'vault')}${m('bookmark', 'ブックマーク', 'marks')}${m('clock', '履歴', 'history')}${m('puzzle', '拡張機能', 'exts')}${m('sync', '同期', 'syncs')}${m('gear', '設定', 'settings')}${live.exts.some(x => x.on && x.popup) && S.space !== 'private' ? `<h2 style="margin-top:10px">使える拡張機能</h2>${live.exts.filter(x => x.on && x.popup).map(x => m('open', esc(x.name), 'extopen:' + x.uid)).join('')}` : ''}`);
 }
 function sitePop(el) {
   const h = hostOf(cur().url), rel = S.relaxed.includes(h), n = live.log.filter(x => x.site === h);
@@ -219,11 +224,11 @@ async function fillPop(el) {
 }
 
 /* ===== 手元 ===== */
-const SHEETS = { vault: ['key', '金庫'], marks: ['bookmark', 'ブックマーク'], history: ['clock', '履歴'], guard: ['shield', '保護の記録'], settings: ['gear', '設定'] };
+const SHEETS = { vault: ['key', '金庫'], marks: ['bookmark', 'ブックマーク'], history: ['clock', '履歴'], guard: ['shield', '保護の記録'], exts: ['puzzle', '拡張機能'], syncs: ['sync', '同期'], settings: ['gear', '設定'] };
 let sheetNow, sheetBack, vMode = '', vCode = '';
 async function sheet(k) {
   closePop(); if (!sheetNow) sheetBack = document.activeElement; sheetNow = k; $('#veil').hidden = false; const el = $('#sheet');
-  const html = await ({ vault: vaultHtml, marks: marksHtml, history: historyHtml, guard: guardHtml, settings: settingsHtml })[k](); if (sheetNow !== k) return;
+  const html = await ({ vault: vaultHtml, marks: marksHtml, history: historyHtml, guard: guardHtml, exts: extsHtml, syncs: syncHtml, settings: settingsHtml })[k](); if (sheetNow !== k) return;
   const keep = el.dataset.k === k && !el.hidden ? el.querySelector('.body')?.scrollTop : 0; el.dataset.k = k;
   el.innerHTML = `<button class="ib cx" data-do="closesheet" aria-label="閉じる">${icon('close')}</button><nav aria-label="手元">${Object.entries(SHEETS).map(([n, [i, l]]) => `<button data-do="${n}" aria-current="${n === k}">${icon(i)}${l}</button>`).join('')}</nav><div class="body">${html}</div>`; el.hidden = false; el.querySelector('.body').scrollTop = keep;
   (el.querySelector('.body form input') || el.querySelector('nav [aria-current=true]')).focus({ preventScroll: true });
@@ -246,19 +251,61 @@ const historyHtml = () => `<h2>履歴</h2><p>この端末にだけ残ります�
 function guardHtml() {
   const ds = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return [d, S.counts[day(d)] || 0]; }), mx = Math.max(1, ...ds.map(d => d[1]));
   return `<h2>保護の記録</h2><div class="big">${fmt(week())}<small>件　今週止めた追跡</small></div><div class="week" role="img" aria-label="${ds.map(([d, n]) => `${d.getMonth() + 1}月${d.getDate()}日 ${n}件`).join('、')}">${ds.map(([d, n]) => `<div>${n}<i style="height:${n / mx * 72}%"></i>${'日月火水木金土'[d.getDay()]}</div>`).join('')}</div>${DEMO ? '<p>件数と下の一覧は見本です。</p>' : ''}
-  <h3>止めた接続先</h3>${live.log.length ? live.log.slice(0, 60).map(x => `<div class="row" style="--c:${{ 広告: '#C49045', 計測: '#6F9490', 追跡: '#B5603F' }[x.cat]}"><i class="dot"></i><div><b>${esc(x.host)}</b><small>${esc(x.site)}</small></div><small>${x.cat}</small><span class="n">${x.n}</span></div>`).join('') : '<p>起動してから、まだ何も止めていません。</p>'}
-  <h3>Ground自身の通信</h3>${DEMO ? '<p>デスクトップ版では、ブラウザ自身がどこへ接続したかをここに表示します。</p>' : (S.set.doh !== 'os' ? '<div class="row"><div><b>名前解決（DNS over HTTPS）</b><small>設定で選んだ提供元に、サイト名を暗号化して問い合わせています</small></div></div>' : '') + ([...live.own].map(([h, n]) => `<div class="row"><div><b>${esc(h)}</b></div><span class="n">${n}</span></div>`).join('') || '<p>画面からの通信は記録されていません。利用状況の送信と自動更新は、この試作に入っていません。</p>')}`;
+  <h3>止めた接続先</h3>${live.log.length ? live.log.slice(0, 60).map(x => `<div class="row" style="--c:${{ 広告: '#C49045', 計測: '#6F9490', 追跡: '#B5603F' }[x.cat] || '#9C7F54'}"><i class="dot"></i><div><b>${esc(x.host)}</b><small>${esc(x.site)}</small></div><small>${x.cat}</small><span class="n">${x.n}</span></div>`).join('') : '<p>起動してから、まだ何も止めていません。</p>'}
+  <h3>Ground自身の通信</h3>${DEMO ? '<p>デスクトップ版では、ブラウザ自身がどこへ接続したかをここに表示します。</p>' : (S.set.doh !== 'os' ? '<div class="row"><div><b>名前解決（DNS over HTTPS）</b><small>設定で選んだ提供元に、サイト名を暗号化して問い合わせています</small></div></div>' : '') + ([...live.own].map(([h, n]) => `<div class="row"><div><b>${esc(h)}</b><small>${esc(n.why || '用途の記録なし')}</small></div><span class="n">${n.n}</span></div>`).join('') || '<p>この起動中、まだどこにも接続していません。</p>') + '<p style="margin-top:14px">開いたアドレス、検索語、入力した内容は送りません。</p>'}`;
 }
 function settingsHtml() {
   const r = (b, s, c) => `<div class="row"><div><b>${b}</b><small style="white-space:normal">${s}</small></div>${c}</div>`, sel = (k, o) => `<select data-set="${k}" aria-label="${k}">${o.map(([v, l]) => `<option value="${v}" ${String(S.set[k]) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   return `<div class="set"><h2>設定</h2><h3>見た目</h3>${looks()}${r('タブの位置', '左を選ぶと縦タブになります', `<div class="seg">${[['auto', '景色に合わせる'], ['top', '上'], ['left', '左'], ['bottom', '下']].map(([k, n]) => `<button data-do="pos:${k}" aria-pressed="${S.pos === k}">${n}</button>`).join('')}</div>`)}
-  <h3>守り</h3>${r('広告と追跡を止める', DEMO ? '第三者のCookieも遮断し、アドレスの追跡用引数を外します' : `代表的な${live.trackers}件の接続先と第三者のCookieを遮断し、アドレスの追跡用引数を外します`, `<button class="sw" role="switch" aria-checked="${S.set.block}" aria-label="広告と追跡を止める" data-do="block"></button>`)}${r('名前解決', DEMO ? 'デスクトップ版で働きます' : '暗号化して問い合わせる場合は提供元を選びます', sel('doh', [['os', 'OSの設定に従う'], ['iij', 'IIJ'], ['cloudflare', 'Cloudflare'], ['quad9', 'Quad9']]))}${r('金庫の自動施錠', DEMO ? '使わないまま時間が過ぎると施錠します' : '画面ロックとスリープでも施錠します', sel('autolock', [[1, '1分'], [5, '5分'], [15, '15分'], [60, '1時間']]))}
+  <h3>守り</h3>${r('広告と追跡を止める', DEMO ? '第三者のCookieも遮断し、アドレスの追跡用引数を外します' : `${live.lists?.ads.count ? `${fmt(live.lists.ads.count)}件の規則` : `代表的な${live.trackers}件の接続先`}で遮断し、空いた広告枠も隠します。第三者のCookieとアドレスの追跡用引数も外します`, `<button class="sw" role="switch" aria-checked="${S.set.block}" aria-label="広告と追跡を止める" data-do="block"></button>`)}${r('危険なサイトの警告', DEMO ? 'デスクトップ版で働きます。体験版では amazom.example を開くと見本を確かめられます' : `${live.lists?.danger.count ? `${fmt(live.lists.danger.count)}件の一覧` : '一覧を取得するまでは、似たアドレスの判定だけ'}と端末内で照合します。アドレスは送りません`, `<button class="sw" role="switch" aria-checked="${S.set.danger}" aria-label="危険なサイトの警告" data-do="danger"></button>`)}${DEMO ? '' : r('一覧の更新', listText(), '<button class="btn q" data-do="listsnow">いま更新</button>')}${r('名前解決', DEMO ? 'デスクトップ版で働きます' : '暗号化して問い合わせる場合は提供元を選びます', sel('doh', [['os', 'OSの設定に従う'], ['iij', 'IIJ'], ['cloudflare', 'Cloudflare'], ['quad9', 'Quad9']]))}${r('金庫の自動施錠', DEMO ? '使わないまま時間が過ぎると施錠します' : '画面ロックとスリープでも施錠します', sel('autolock', [[1, '1分'], [5, '5分'], [15, '15分'], [60, '1時間']]))}
   <h3>軽さ</h3>${r('使わないタブを休止', '選んだ時間が過ぎたタブを止め、開くと読み直します', sel('sleepMin', [[5, '5分後'], [30, '30分後'], [120, '2時間後'], [0, '休止しない']]))}${r('メモリの上限', DEMO ? '計測はデスクトップ版で働きます' : `超えると古いタブから休止します。いまは約${fmt(live.mem)}MB`, sel('memMB', [[1024, '1GB'], [2048, '2GB'], [4096, '4GB'], [8192, '8GB'], [0, '決めない']]))}
   <h3>検索</h3>${r('検索サービス', 'アドレス以外を入力したときに使います', sel('engine', Object.entries(ENGINES).map(([k, v]) => [k, v[0]])))}
   <h3>よく使うサイト</h3>${S.tiles.map((t, i) => `<div class="row">${icon(t[0])}<div style="flex:0 1 150px"><input class="in1" id="tn${i}" aria-label="名前" data-tile="${i},1" value="${esc(t[1])}" maxlength="12"></div><div style="flex:1"><input class="in1" id="tu${i}" aria-label="アドレス" data-tile="${i},2" value="${esc(t[2])}"></div></div>`).join('')}
+  <h3>Groundの更新</h3>${updateHtml(r, sel)}
   <h3>送信とAI</h3>${r('利用状況の送信', '送信する仕組み自体を入れていません', '<small>オフ</small>')}${r('AI機能', 'この試作には入っていません', '<small>オフ</small>')}
   ${S.relaxed.length ? `<h3>保護を弱めているサイト</h3>${S.relaxed.map(h => r(esc(h), '', `<button class="btn q" data-do="unrelax:${esc(h)}">元に戻す</button>`)).join('')}` : ''}</div>`;
 }
+const when = t => t ? new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'まだ';
+const listText = () => { const l = live.lists; if (!l) return ''; const f = (n, x) => `${n}: ${x.state === 'load' ? '更新しています' : x.state === 'fail' ? `更新できませんでした（${esc(x.err)}）。${x.at ? '前回の一覧を使っています' : ''}` : when(x.at)}`; return f('広告と追跡', l.ads) + '<br>' + f('危険なサイト', l.danger); };
+function updateHtml(r, sel) {
+  if (DEMO) return r('自動更新', 'デスクトップ版で働きます', '<small>見本</small>');
+  const u = live.update || {}, say = { idle: 'まだ確認していません', nokey: '配布の準備がまだです。最初の版を署名して置くと働き始めます', latest: '最新です', found: `新しい版 ${esc(u.next)} があります`, ready: `新しい版 ${esc(u.next)} の準備ができました。次に起動したときに入れ替わります`, manual: `新しい版 ${esc(u.next)} は、部品の入れ替えが必要です。手動で入れ直してください`, bad: `版 ${esc(u.next)} は起動に失敗したため、元の版に戻しました`, fail: `確認できませんでした（${esc(u.err)}）` }[u.state] || '';
+  return r(`いまの版 ${esc(u.version)}`, say, u.state === 'ready' ? '<button class="btn" data-do="restart">再起動する</button>' : u.state === 'found' ? '<button class="btn" data-do="upinstall">入れる</button>' : u.state === 'nokey' ? '' : '<button class="btn q" data-do="upcheck">確認する</button>')
+    + (u.notes ? `<p style="white-space:pre-line;margin-top:10px">${esc(u.notes)}</p>` : '') + r('更新の入れ方', '更新で設定が書き換わることはありません', sel('update', [['install', '自動で用意する'], ['look', '知らせるだけ'], ['off', '確認しない']]));
+}
+let extAsk = null;
+async function extsHtml() {
+  const intro = '<h2>拡張機能</h2>'; if (DEMO) return intro + '<p>デスクトップ版で使えます。Chrome用の拡張機能のフォルダーを選び、求める権限を確かめてから入れます。</p>';
+  live.exts = await host.call('ext.list'); const a = extAsk;
+  if (a) return `<h2>${a.update ? '更新しますか' : '入れますか'}</h2><div class="row"><div><b>${esc(a.name)}</b><small>版 ${esc(a.version)}${a.about ? ' / ' + esc(a.about) : ''}</small></div></div>${a.update && a.added.length ? `<p style="margin-top:16px"><b style="color:var(--mark)">前の版より権限が増えています: ${esc(a.added.join('、'))}</b></p>` : ''}<h3>この拡張機能ができること</h3>${a.says.length ? `<ul class="says">${a.says.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : '<p>特別な権限は求めていません。</p>'}${a.limited.length ? `<p>次の機能は、この試作では動かないか、一部だけ動きます: ${esc(a.limited.join('、'))}</p>` : ''}<p>作った人を信頼できる場合だけ入れてください。</p><div class="acts"><button class="btn" data-do="extadd">${a.update ? '更新する' : '入れる'}</button><button class="btn q" data-do="extcancel">やめる</button></div>`;
+  return `${intro}<p>Chrome用の拡張機能を、展開したフォルダーから入れられます。土台の制限で、動かない拡張機能もあります。「記録しない」スペースでは働きません。</p><div class="acts"><button class="btn" data-do="extpick">フォルダーから入れる</button></div>${live.exts.map(x => `<div class="row"><div><b>${esc(x.name)}</b><small>${x.err ? `<span style="color:var(--mark)">読み込めませんでした: ${esc(x.err)}</span>` : `版 ${esc(x.version)}${x.about ? ' / ' + esc(x.about) : ''}`}</small></div>${x.on && x.popup ? `<button class="btn q" data-do="extopen:${x.uid}">開く</button>` : ''}${x.on && x.options ? ib('gear', '拡張機能の設定', 'extopt:' + x.uid) : ''}<button class="sw" role="switch" aria-checked="${x.on}" aria-label="${esc(x.name)}を使う" data-do="exttoggle:${x.uid}"></button>${ib('trash', '削除', 'extdel:' + x.uid)}</div>`).join('') || '<p>まだ入っていません。</p>'}`;
+}
+let syMode = 'folder', syJoin = false, syFolder = '', syShow = '';
+async function syncHtml() {
+  const intro = '<h2>同期</h2><p>ブックマーク、景色、よく使うサイト、開いているタブを端末どうしでそろえます。端末の中で暗号化してから外に出すので、置き場所からは中身が読めません。</p>';
+  if (DEMO) return intro + '<p>デスクトップ版で使えます。DropboxやiCloudなどの共有フォルダー、または自分で置く同期サーバーを選べます。</p>';
+  const st = live.sync = await host.call('sync.status');
+  if (syShow) return `<h2>同期コード</h2><p>もう1台の端末で「コードを持っている」を選び、同じ置き場所とこのコードを入力してください。知っている人は中身を読めるので、人に見せないでください。</p><div class="code">${syShow.split('-').reduce((a, x, i) => a + (i && i % 4 === 0 ? '<br>' : i ? ' - ' : '') + esc(x), '')}</div><div class="acts"><button class="btn q" data-do="sycopy">${icon('copy')}写す</button><button class="btn" data-do="syhide">閉じる</button></div>`;
+  if (!st.on) return `${intro}<form class="form" data-form="sync"><div class="seg">${[[false, 'この端末から始める'], [true, 'コードを持っている']].map(([v, n]) => `<button type="button" data-do="syjoin:${v ? 1 : ''}" aria-pressed="${syJoin === v}">${n}</button>`).join('')}</div><div class="seg">${[['folder', '共有フォルダー'], ['server', '自分のサーバー']].map(([v, n]) => `<button type="button" data-do="symode:${v}" aria-pressed="${syMode === v}">${n}</button>`).join('')}</div>
+    ${syMode === 'folder' ? `<div class="acts" style="margin:0;align-items:center"><button class="btn q" type="button" data-do="syfolder">フォルダーを選ぶ</button><small style="overflow-wrap:anywhere">${esc(syFolder || 'Dropbox、iCloud Driveなど、両方の端末から見えるフォルダー')}</small></div>` : '<label for="sy-t">サーバーのアドレス<input class="in1" id="sy-t" placeholder="https://" autocomplete="off" required></label>'}
+    <label for="sy-n">この端末の名前<input class="in1" id="sy-n" value="${esc(live.device)}" maxlength="30" required></label>${syJoin ? '<label for="sy-c">同期コード<input class="in1" id="sy-c" autocomplete="off" required></label>' : ''}<div class="err" role="alert"></div><button class="btn">同期を始める</button></form><p style="margin-top:18px">パスワードは同期しません。金庫はこの端末の中だけに残ります。</p>`;
+  return `${intro}<div class="row"><div><b>${esc(st.name)}（この端末）</b><small>${esc(st.target)}</small></div><small>${live.syErr ? esc(live.syErr) : '同期 ' + when(live.syAt)}</small></div><div class="acts"><button class="btn" data-do="syncnow">いますぐ同期</button><button class="btn q" data-do="sycode">コードを表示</button><button class="btn q" data-do="systop">この端末の同期をやめる</button></div>
+    <h3>ほかの端末のタブ</h3>${live.peers.length ? live.peers.map(p => `<div class="row"><div><b>${esc(p.name)}</b><small>${when(p.at)}</small></div></div>${(Array.isArray(p.tabs) ? p.tabs : []).filter(t => /^https?:/i.test(t.url)).slice(0, 30).map(t => `<div class="row" style="padding-left:18px"><div><b>${esc(t.title || t.url)}</b><small>${esc(t.url)}</small></div><button class="btn q" data-open="${esc(t.url)}">開く</button></div>`).join('')}`).join('') : '<p>まだほかの端末がありません。「コードを表示」から、もう1台をつないでください。</p>'}<p style="margin-top:18px">パスワードは同期しません。金庫はこの端末の中だけに残ります。</p>`;
+}
+/* 同期の実行 */
+const prefsNow = () => ({ look: S.look, pos: S.pos, tiles: S.tiles, engine: S.set.engine });
+let prefsWas = JSON.stringify(prefsNow()), syBusy, syTimer;
+const syBody = () => { const p = JSON.stringify(prefsNow()); if (p !== prefsWas) { prefsWas = p; S.prefsT = Date.now(); } return { marks: S.marks, dead: S.dead, prefs: { t: S.prefsT, ...prefsNow() }, tabs: S.tabs.filter(t => t.space !== 'private' && /^https?:/.test(t.url)).map(t => ({ title: t.title, url: t.url })) }; };
+async function syncNow() {
+  if (DEMO || syBusy) return; syBusy = true;
+  try {
+    const got = await host.call('sync.run', null); if (!got) return; const mine = syBody(), m = GroundSync.merge(mine, got.others);
+    S.marks = m.marks; S.dead = m.dead;
+    if (m.prefs.t > S.prefsT && LOOKS[m.prefs.look] && ['auto', 'top', 'left', 'bottom'].includes(m.prefs.pos) && ENGINES[m.prefs.engine] && Array.isArray(m.prefs.tiles) && m.prefs.tiles.length === 6 && m.prefs.tiles.every(t => Array.isArray(t) && t.length === 3 && t.every(x => typeof x === 'string'))) { S.look = m.prefs.look; S.pos = m.prefs.pos; S.tiles = m.prefs.tiles; S.set.engine = m.prefs.engine; S.prefsT = m.prefs.t; prefsWas = JSON.stringify(prefsNow()); }
+    live.peers = got.others.sort((a, b) => b.at - a.at); live.syAt = Date.now(); live.syErr = got.broken ? `${got.broken}台分を読めませんでした` : ''; render(); await host.call('sync.run', syBody());
+  } catch (e) { live.syErr = '同期できませんでした'; console.warn(e); } finally { syBusy = false; if (sheetNow === 'syncs') again(); }
+}
+const syncSoon = () => { if (!DEMO && live.sync?.on) { clearTimeout(syTimer); syTimer = setTimeout(syncNow, 5000); } };
 const again = () => sheetNow && sheet(sheetNow);
 function openPalette() { closePop(); const p = $('#palette'); p.innerHTML = field('pq', 'タブ、履歴、設定、操作を探す'); p.hidden = false; $('#veil').hidden = false; omni(p, { all: true, done: closePalette }); $('#pq').focus(); }
 function closePalette() { $('#palette').hidden = true; if (!sheetNow) $('#veil').hidden = true; }
@@ -281,9 +328,9 @@ async function act(cmd, el) {
     case 'site': popFrom === el && el ? closePop() : sitePop(el); break;
     case 'fill': popFrom === el && el ? closePop() : fillPop(el); break;
     case 'space': case 'look': case 'pos': case 'tile':
-      if (c === 'space') setSpace(a); else if (c === 'tile') go(toUrl(S.tiles[a][2])); else { S[c] = a; render(); again(); } break;
+      if (c === 'space') setSpace(a); else if (c === 'tile') go(toUrl(S.tiles[a][2])); else { S[c] = a; render(); again(); syncSoon(); } break;
     case 'space1': case 'space2': case 'space3': setSpace(SPACES[c[5] - 1][0]); break;
-    case 'vault': case 'marks': case 'history': case 'guard': case 'settings': vMode = ''; sheet(c); break;
+    case 'vault': case 'marks': case 'history': case 'guard': case 'exts': case 'syncs': case 'settings': vMode = ''; extAsk = null; syShow = ''; sheet(c); break;
     case 'closesheet': closeSheet(); break;
     case 'palette': openPalette(); break;
     case 'address': (cur()?.url ? $('#addr') : $('#q'))?.focus(); break;
@@ -291,9 +338,28 @@ async function act(cmd, el) {
     case 'repair': { const h = hostOf(cur()?.url); if (!h) { toast('ページを開いてから使ってください'); break; } relax(h); await syncHost(); reload(); render(); toast(S.relaxed.includes(h) ? 'このサイトだけ保護を弱めました' : '保護を元に戻しました'); break; }
     case 'unrelax': relax(a); await syncHost(); again(); render(); break;
     case 'block': S.set.block = !S.set.block; await syncHost(); if (DEMO && cur()?.url) mount(cur(), true); again(); render(); break;
+    case 'danger': S.set.danger = !S.set.danger; await syncHost(); again(); save(); break;
+    case 'leave': { const t = cur(); t.danger = t.error = null; document.getElementById('e-' + t.id)?.remove(); if (can(-1)) history1(-1); else { view(t)?.remove(); t.url = ''; t.title = ''; t.hist = []; t.at = 0; } render(); break; }
+    case 'goreal': { cur().danger = null; go('https://' + a + '/'); break; }
+    case 'risk': { const t = cur(), g = t.danger; (g.kind === 'like' && !DEMO ? S.dangerOk : live.ok).push(g.host); t.danger = null; await syncHost(); go(g.url); break; }
+    case 'listsnow': toast('一覧を更新しています'); live.lists = await host.call('lists.refresh'); again(); break;
+    case 'upcheck': live.update = await host.call('update.check'); again(); break;
+    case 'upinstall': live.update = await host.call('update.install'); again(); break;
+    case 'restart': saveNow(); host.call('update.restart'); break;
+    case 'extpick': extAsk = await host.call('ext.pick'); again(); break;
+    case 'extcancel': extAsk = null; again(); break;
+    case 'extadd': { const x = await host.call('ext.add', extAsk.token); extAsk = null; again(); toast(x.err ? '入れましたが、読み込めませんでした' : `${x.name} を入れました。開いているページは再読み込みで反映されます`); break; }
+    case 'exttoggle': await host.call('ext.toggle', a); again(); break;
+    case 'extdel': if (el.dataset.sure) { await host.call('ext.remove', a); again(); } else { el.dataset.sure = 1; el.style.color = 'var(--mark)'; toast('もう一度押すと削除します'); } break;
+    case 'extopen': case 'extopt': if (S.space === 'private') toast('「記録しない」スペースでは働きません'); else if (!await host.call('ext.open', a, 'persist:space-' + S.space, c === 'extopen' ? 'popup' : 'options')) toast('先にこのスペースでページを開いてください'); break;
+    case 'syjoin': syJoin = !!a; again(); break; case 'symode': syMode = a; again(); break;
+    case 'syfolder': syFolder = await host.call('sync.folder') || syFolder; again(); break;
+    case 'syncnow': await syncNow(); toast(live.syErr || (live.syAt ? '同期しました' : '同期はまだ始まっていません')); break;
+    case 'sycode': syShow = await host.call('sync.code'); again(); break; case 'sycopy': copy(syShow); break; case 'syhide': syShow = ''; again(); break;
+    case 'systop': await host.call('sync.stop'); live.peers = []; live.syAt = 0; live.syErr = ''; again(); toast('同期をやめました。この端末のデータは残ります'); break;
     case 'http': S.httpOk.push(a); await syncHost(); go(cur().error.url.replace(/^https:/, 'http:')); break;
-    case 'star': { const t = cur(); if (!t?.url) break; const i = S.marks.findIndex(m => m.url === t.url); i < 0 ? S.marks.unshift({ url: t.url, title: t.title }) : S.marks.splice(i, 1); toast(i < 0 ? 'ブックマークに入れました' : 'ブックマークから外しました'); render(); break; }
-    case 'delmark': S.marks.splice(a, 1); save(); again(); break;
+    case 'star': { const t = cur(); if (!t?.url) break; const i = S.marks.findIndex(m => m.url === t.url); if (i < 0) { S.marks.unshift({ url: t.url, title: t.title, t: Date.now() }); delete S.dead[t.url]; } else { S.marks.splice(i, 1); S.dead[t.url] = Date.now(); } syncSoon(); toast(i < 0 ? 'ブックマークに入れました' : 'ブックマークから外しました'); render(); break; }
+    case 'delmark': S.dead[S.marks[a].url] = Date.now(); S.marks.splice(a, 1); syncSoon(); save(); again(); break;
     case 'delhist': S.history.splice(a, 1); save(); again(); break;
     case 'clearhist': S.history = []; save(); again(); break;
     case 'recmode': vMode = 'recover'; again(); break; case 'vadd': vMode = vMode === 'add' ? '' : 'add'; again(); break;
@@ -333,17 +399,18 @@ document.addEventListener('submit', async e => {
     if (f === 'unlock') await vault.unlock(v('m1'));
     if (f === 'recover') { await vault.recover(v('rc'), v('m1')); toast('新しいマスターパスワードに変えました'); }
     if (f === 'add') { const o = GroundVault.originOf(v('a1')); if (!o) throw new Error('https'); await vault.add([{ title: hostOf(o), url: o, user: v('a2'), pass: v('a3') }]); }
+    if (f === 'sync') { const c = await host.call('sync.start', { mode: syMode, target: syMode === 'folder' ? syFolder : v('sy-t'), name: v('sy-n'), code: syJoin ? v('sy-c') : '' }); live.sync = { on: true }; if (!syJoin) { syShow = c; S.marks.forEach(m => { m.t ||= Date.now(); }); if (!S.prefsT) S.prefsT = Date.now(); } syncNow(); }
     vMode = ''; again();
-  } catch (x) { er.textContent = x.message === 'mismatch' ? '二つの入力が違います。' : x.message === 'https' ? 'https で始まるアドレスを入れてください。' : vErr(x); b.disabled = false; }
+  } catch (x) { er.textContent = x.message === 'mismatch' ? '二つの入力が違います。' : x.message === 'https' ? 'https で始まるアドレスを入れてください。' : f === 'sync' ? x.message.replace(/^.*Error: /, '') : vErr(x); b.disabled = false; }
 });
 function csv(t) { const rows = [[]]; let c = '', q = false; for (let i = 0; i < t.length; i++) { const x = t[i]; if (q) { if (x === '"') { if (t[i + 1] === '"') { c += x; i++; } else q = false; } else c += x; } else if (x === '"') q = true; else if (x === ',') { rows.at(-1).push(c); c = ''; } else if (x === '\n') { rows.at(-1).push(c.replace(/\r$/, '')); c = ''; rows.push([]); } else c += x; } rows.at(-1).push(c.replace(/\r$/, '')); return rows.filter(r => r.length > 1); }
 document.addEventListener('change', async e => {
   const el = e.target;
   if (el.dataset.set) { S.set[el.dataset.set] = /^\d+$/.test(el.value) ? +el.value : el.value; await syncHost(); save(); }
-  if (el.dataset.tile) { const [i, k] = el.dataset.tile.split(','); if (el.value.trim()) S.tiles[i][k] = el.value.trim(); render(); }
+  if (el.dataset.tile) { const [i, k] = el.dataset.tile.split(','); if (el.value.trim()) S.tiles[i][k] = el.value.trim(); render(); syncSoon(); }
   if (el.dataset.file && el.files[0]) {
     const txt = await el.files[0].text();
-    if (el.dataset.file === 'marks') { const have = new Set(S.marks.map(m => m.url)), n = [...new DOMParser().parseFromString(txt, 'text/html').querySelectorAll('a[href]')].map(a => ({ url: a.getAttribute('href'), title: a.textContent.trim() })).filter(m => /^https?:/i.test(m.url) && !have.has(m.url) && have.add(m.url)); S.marks.push(...n); save(); again(); toast(n.length ? `${n.length}件を取り込みました` : '新しいブックマークは見つかりませんでした'); }
+    if (el.dataset.file === 'marks') { const have = new Set(S.marks.map(m => m.url)), n = [...new DOMParser().parseFromString(txt, 'text/html').querySelectorAll('a[href]')].map(a => ({ url: a.getAttribute('href'), title: a.textContent.trim(), t: Date.now() })).filter(m => /^https?:/i.test(m.url) && !have.has(m.url) && have.add(m.url)); S.marks.push(...n); n.forEach(m => { delete S.dead[m.url]; }); syncSoon(); save(); again(); toast(n.length ? `${n.length}件を取り込みました` : '新しいブックマークは見つかりませんでした'); }
     else { const [h, ...r] = csv(txt.replace(/^\ufeff/, '')), at = (...n) => h?.findIndex(x => n.includes(x.trim().toLowerCase())) ?? -1, u = at('url', 'login_uri', 'website'), n = at('username', 'login_username', 'user'), p = at('password', 'login_password'), t = at('name', 'title'); if (u < 0 || p < 0) return toast('列の見出しに url と password が必要です'); const l = r.filter(x => x[u] && x[p]).map(x => ({ url: x[u], user: x[n], pass: x[p], title: x[t] || hostOf(x[u]) })); try { await vault.add(l); again(); toast(`${l.length}件を取り込みました。元のCSVは消してください`); } catch (x) { toast(vErr(x)); } }
   }
 });
@@ -361,9 +428,12 @@ let dirty; const later = () => { dirty ||= setTimeout(() => { dirty = 0; renderB
 host?.on((type, d) => {
   if (type === 'blocked') { S.counts[day()] = (S.counts[day()] || 0) + 1; const t = byWc(d.wc); if (t) live.per.set(t.id, (live.per.get(t.id) || 0) + 1); if (t?.space !== 'private') { const x = live.log.find(y => y.host === d.host && y.site === d.site); x ? x.n++ : live.log.unshift({ ...d, n: 1 }); live.log.length = Math.min(live.log.length, 500); } later(); }
   if (type === 'upgraded') { const t = byWc(d.wc) || cur(); if (t) t.upgraded = d.host; }
+  if (type === 'danger') { const t = byWc(d.wc) || cur(); if (t) { t.danger = d; t.error = { code: '', url: d.url }; t.title = '警告'; fail(t); render(); } }
+  if (type === 'lists') { live.lists = d; if (sheetNow === 'settings') again(); }
+  if (type === 'update') { live.update = d; if (sheetNow === 'settings') again(); if (d.state === 'ready') toast(`新しい版 ${d.next} は、次の起動で入ります`); if (d.state === 'found') toast(`新しい版 ${d.next} があります。設定から入れられます`); }
   if (type === 'open') { const from = byWc(d.wc); go(d.url, { tab: from || cur(), fresh: true, back: d.back }); }
   if (type === 'cmd') guardAct(d);
-  if (type === 'own') { const h = hostOf(d.url); live.own.set(h, (live.own.get(h) || 0) + 1); }
+  if (type === 'own') { const h = hostOf(d.url); live.own.set(h, { n: (live.own.get(h)?.n || 0) + 1, why: d.why || live.own.get(h)?.why }); }
   if (type === 'locked' && sheetNow === 'vault') { vMode = ''; again(); }
   if (type === 'download') toast(d.state === 'completed' ? `保存しました: ${d.name}` : `保存できませんでした: ${d.name}`);
   if (type === 'permission') { const n = { media: 'カメラとマイク', geolocation: '現在地', notifications: '通知', 'clipboard-read': 'クリップボードの読み取り', midi: 'MIDI機器' }[d.perm]; $('#ask').innerHTML = `<div><b>${esc(d.origin)}</b><br>${n}の利用を求めています</div><button class="btn q" data-do="deny:${d.id}">許可しない</button><button class="btn" data-do="allow:${d.id}">許可</button>`; $('#ask').hidden = false; }
@@ -377,8 +447,9 @@ if (DEMO) { // 体験版の自動施錠（デスクトップ版は本体側で�
 }
 
 (async () => {
-  if (host) { body.classList.add('native'); if (host.platform === 'darwin') body.classList.add('mac'); S.tabs.forEach(t => { t.sleep = !!t.url; }); const r = await syncHost(); live.trackers = r.trackers; live.osKey = r.osKey; }
+  if (host) { body.classList.add('native'); if (host.platform === 'darwin') body.classList.add('mac'); S.tabs.forEach(t => { t.sleep = !!t.url; }); const r = await syncHost(); live.trackers = r.trackers; live.osKey = r.osKey; live.lists = r.lists; live.update = r.update; live.device = r.device; }
   try { await document.fonts.load('500 12px "Noto Sans JP"'); } catch {}
   Scenes.init(); setSpace(SPACES.some(s => s[0] === S.space) ? S.space : 'work');
+  if (host) { live.exts = await host.call('ext.list'); live.sync = await host.call('sync.status'); if (live.sync.on) syncNow(); setInterval(() => { if (live.sync?.on) syncNow(); }, 6e4); }
 })();
 }

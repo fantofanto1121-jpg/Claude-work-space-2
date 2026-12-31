@@ -25,6 +25,8 @@ const ICONS = {
   layers: '<path d="m12 4 8.5 4.500L12 13 3.5 8.500Z"/><path d="M3.5 12.5 12 17l8.5-4.500M3.5 16.2 12 20.700l8.5-4.5"/>',
   trash: '<path d="M5 7h14M9.5 7V4.500h5V7M7 7l.8 12.500h8.400L17 7"/>',
   copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.500v-4h-11v11h4"/>',
+  puzzle: '<path d="M9.5 5.500a2 2 0 1 1 4 0V7H18v4.500h-1.500a2 2 0 1 0 0 4H18V20H5v-4.500h1.500a2 2 0 1 0 0-4H5V7h4.500Z"/>',
+  sync: '<path d="M19 10.500A7.2 7.2 0 0 0 6 7.700L4.5 9.500M4.5 5v4.500H9M5 13.500a7.2 7.2 0 0 0 13 2.800l1.5-1.800M19.5 19v-4.500H15"/>',
   eye: '<path d="M3 12c2.5-4 5.5-6 9-6s6.5 2 9 6c-2.5 4-5.5 6-9 6s-6.5-2-9-6Z"/><circle cx="12" cy="12" r="2.5"/>',
 };
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;

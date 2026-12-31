@@ -1,21 +1,46 @@
-const { app, BrowserWindow, Menu, ipcMain, protocol, session, net, safeStorage, webContents, powerMonitor } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, protocol, session, net, safeStorage, webContents, powerMonitor, dialog } = require('electron');
 const path = require('node:path'), fs = require('node:fs'), { pathToFileURL } = require('node:url'), { randomUUID } = require('node:crypto');
 const { getDomain } = require('tldts'), { argon2id } = require('hash-wasm');
+const { Request } = require('@ghostery/adblocker'), os = require('node:os');
 const trackers = require('./trackers'), { Vault, originOf } = require('../ui/js/vault-core');
+const lists = require('./lists'), exts = require('./extensions'), sync = require('./sync'), updater = require('./updater'), ownNet = require('./net');
 
 const UI = path.join(__dirname, '../ui'), HOME = 'ground://ui/index.html';
 app.setName('Ground');
 if (process.env.GROUND_DATA) app.setPath('userData', process.env.GROUND_DATA);
-protocol.registerSchemesAsPrivileged([{ scheme: 'ground', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+protocol.registerSchemesAsPrivileged([{ scheme: 'ground', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  { scheme: 'ground-stub', privileges: { standard: true, secure: true, bypassCSP: true, corsEnabled: true, supportFetchAPI: true } }]);
 
 // 綴り確認の辞書を Google の配信元から取りに行く既定の動きを、セッションが作られた時点で止める
 app.on('session-created', s => { s.setSpellCheckerDictionaryDownloadURL('ground://none/'); s.setSpellCheckerEnabled(false); });
 app.commandLine.appendSwitch('disable-component-update');
 
-let win, cfg = { block: true, relaxed: [], httpOk: [], doh: 'os', autolock: 5 };
+let win, cfg = { block: true, relaxed: [], httpOk: [], doh: 'os', autolock: 5, danger: true, dangerOk: [], update: 'install' };
 const send = (type, data) => { if (win && !win.isDestroyed()) win.webContents.send('ground', type, data); };
 const siteOf = u => { try { const x = new URL(u); return getDomain(x.hostname, { allowPrivateDomains: true }) || x.hostname; } catch { return ''; } };
 const isLocal = h => h === 'localhost' || h.endsWith('.localhost') || h === '[::1]' || /^(127|10|192\.168|169\.254|172\.(1[6-9]|2\d|3[01]))\./.test(h);
+
+/* ---------- 広告の枠と仕掛けへの対処 ---------- */
+const unsafe = url => { if (!cfg.danger) return null; const b = lists.check(url); return b && !cfg.dangerOk.includes(new URL(url).hostname) ? b : null; };
+const guarded = url => cfg.block && /^https?:/.test(url) && !cfg.relaxed.includes(new URL(url).hostname);
+const ask = (d, page) => Request.fromRawDetails({ requestId: String(d.id), tabId: d.webContentsId, url: d.url, type: d.resourceType, sourceUrl: page });
+// 止めた広告スクリプトの代わりに返す無害な中身。無いとページが止まるサイトがある。
+// data: への差し替えは Chromium が拒むため内部アドレスを使う。推測できない名前にして、ページから探れないようにする。
+const stubKey = randomUUID(), stubs = new Map();
+const stub = x => { stubs.set(x.filename, x.dataUrl); return `ground-stub://${stubKey}/${encodeURIComponent(x.filename)}`; };
+const serveStub = async q => { const u = new URL(q.url), d = u.host === stubKey && stubs.get(decodeURIComponent(u.pathname.slice(1))); if (!d) return new Response('', { status: 404 }); const f = await fetch(d); return new Response(await f.arrayBuffer(), { headers: { 'content-type': f.headers.get('content-type') || 'text/plain', 'access-control-allow-origin': '*' } }); };
+const cosmetic = (url, x) => { const u = new URL(url); return lists.engine.getCosmeticsFilters({ url, hostname: u.hostname, domain: getDomain(u.hostname) || '', ...x }); };
+const pageOf = e => { const w = e.sender, f = e.senderFrame; return w.getType() === 'webview' && f && f === w.mainFrame && lists.engine && guarded(f.url) ? f.url : null; };
+ipcMain.on('ground-page', e => {
+  let out = null; const url = pageOf(e); // returnValue は代入した時点で返るので、最後に一度だけ入れる
+  if (url) try { const r = cosmetic(url, { getBaseRules: true, getInjectionRules: true, getExtendedRules: false, getRulesFromHostname: true, getRulesFromDOM: false }); if (r.active !== false) { if (r.styles) e.sender.insertCSS(r.styles, { cssOrigin: 'user' }).catch(() => {}); out = { scripts: r.scripts }; } } catch (x) { console.error(x); }
+  e.returnValue = out;
+});
+ipcMain.on('ground-page-dom', (e, x) => {
+  const url = pageOf(e), ok = a => Array.isArray(a) ? a.filter(s => typeof s === 'string').slice(0, 20000) : []; if (!url) return;
+  const r = cosmetic(url, { classes: ok(x?.classes), ids: ok(x?.ids), hrefs: ok(x?.hrefs), getBaseRules: false, getInjectionRules: false, getExtendedRules: false, getRulesFromHostname: false, getRulesFromDOM: true });
+  if (r.styles) e.sender.insertCSS(r.styles, { cssOrigin: 'user' }).catch(() => {});
+});
 
 /* ---------- 閲覧用セッション（スペースごとに分離） ---------- */
 const ready = new Set(), top = new Map(), grants = new Map(), asks = new Map();
@@ -23,23 +48,33 @@ function setupSession(part) {
   if (ready.has(part)) return; ready.add(part);
   const s = session.fromPartition(part);
   s.setUserAgent(s.getUserAgent().replace(/ (Electron|Ground|ground-browser)\/\S+/g, ''));
+  s.protocol.handle('ground-stub', serveStub);
+  s.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'page-preload.js') });
+  exts.attach(part, s).catch(e => console.error(e));
   s.webRequest.onBeforeRequest((d, done) => {
     let u; try { u = new URL(d.url); } catch { return done({}); }
     if (d.resourceType === 'mainFrame') {
       if (u.protocol === 'http:' && !isLocal(u.hostname) && !cfg.httpOk.includes(u.hostname)) { u.protocol = 'https:'; send('upgraded', { wc: d.webContentsId, host: u.hostname }); return done({ redirectURL: u.href }); }
+      const bad = unsafe(d.url); if (bad) { send('danger', { wc: d.webContentsId, url: d.url, host: u.hostname, ...bad }); return done({ cancel: true }); }
       const c = cfg.block && d.method === 'GET' ? trackers.clean(d.url) : null; if (c) return done({ redirectURL: c });
       top.set(d.webContentsId, d.url); return done({});
     }
-    if (!cfg.block || !/^(https?|wss?):$/.test(u.protocol)) return done({});
+    if (!/^(https?|wss?):$/.test(u.protocol)) return done({});
+    if (d.resourceType === 'subFrame' && unsafe(d.url)?.kind === 'list') return done({ cancel: true });
+    if (!cfg.block) return done({});
     const page = top.get(d.webContentsId) || d.referrer, host = page ? new URL(page).hostname : '';
-    if (cfg.relaxed.includes(host) || siteOf(page) === siteOf(d.url)) return done({});
-    const cat = trackers.match(u); if (!cat) return done({});
-    send('blocked', { wc: d.webContentsId, host: u.hostname, cat, site: host }); done({ cancel: true });
+    if (!/^https?:/.test(page) || cfg.relaxed.includes(host)) return done({});
+    const cat = siteOf(page) === siteOf(d.url) ? null : trackers.match(u), hit = lists.engine?.match(ask(d, page));
+    if (hit?.exception || !(cat || hit?.match || hit?.redirect)) return done(hit?.rewrite?.url && d.method === 'GET' ? { redirectURL: hit.rewrite.url } : {});
+    send('blocked', { wc: d.webContentsId, host: u.hostname, cat: cat || '広告・追跡', site: host });
+    done(hit?.redirect ? { redirectURL: stub(hit.redirect) } : { cancel: true });
   });
   // 第三者Cookieは送らず、受け取らない
   const third = d => { if (!cfg.block || d.resourceType === 'mainFrame') return false; const page = top.get(d.webContentsId); return page && !cfg.relaxed.includes(new URL(page).hostname) && siteOf(page) !== siteOf(d.url); };
   s.webRequest.onBeforeSendHeaders((d, done) => { const h = d.requestHeaders; h.DNT = '1'; h['Sec-GPC'] = '1'; if (third(d)) for (const k in h) if (/^cookie$/i.test(k)) delete h[k]; done({ requestHeaders: h }); });
-  s.webRequest.onHeadersReceived((d, done) => { const h = d.responseHeaders; if (third(d)) for (const k in h) if (/^set-cookie$/i.test(k)) delete h[k]; done({ responseHeaders: h }); });
+  s.webRequest.onHeadersReceived((d, done) => { const h = d.responseHeaders; if (third(d)) for (const k in h) if (/^set-cookie$/i.test(k)) delete h[k];
+    if (d.resourceType === 'mainFrame' && guarded(d.url)) { const csp = lists.engine?.getCSPDirectives(ask(d, d.url)); if (csp) h['Content-Security-Policy'] = [...(h['Content-Security-Policy'] || h['content-security-policy'] || []), csp]; }
+    done({ responseHeaders: h }); });
   const SAFE = ['fullscreen', 'clipboard-sanitized-write', 'pointerLock'], ASK = ['media', 'geolocation', 'notifications', 'clipboard-read', 'midi'];
   s.setPermissionRequestHandler((wc, perm, done, det) => {
     if (SAFE.includes(perm)) return done(true); if (!ASK.includes(perm)) return done(false);
@@ -75,15 +110,35 @@ const set=(e,v)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'va
 const all=[...(p.form||document).querySelectorAll('input')].filter(e=>seen(e)&&/^(text|email|tel|)$/.test(e.type)&&e.compareDocumentPosition(p)&4);
 if(all.length)set(all.at(-1),${JSON.stringify(user)});set(p,${JSON.stringify(pass)});return true})()`;
 
+const sealed = { // 同期の設定。同期コードを含むのでOSの鍵保管で包む
+  load() { const b = readFile('sync.bin'); if (!b) return null; return JSON.parse(b[0] === 1 ? safeStorage.decryptString(b.subarray(1)) : b.subarray(1).toString()); },
+  save(c) { if (!c) return fs.rmSync(file('sync.bin'), { force: true }); const o = osKey(), j = JSON.stringify(c); writeFile('sync.bin', Buffer.concat([Buffer.from([o ? 1 : 0]), o ? safeStorage.encryptString(j) : Buffer.from(j)])); },
+};
+const sy = sync.create({ load: sealed.load, save: sealed.save, get: ownNet.get, isLocal });
+const listState = () => ({ ads: lists.state.ads, danger: lists.state.danger });
+let started = false;
+function startUpdates() { // 画面から設定を受け取ってから始める
+  if (started) return; started = true; global.groundBoot.ok();
+  const go = async () => { if (cfg.update !== 'off') { await updater.check(cfg.update); send('update', updater.state); } };
+  setTimeout(() => { lists.refresh(); go(); }, 3000); setInterval(() => lists.refresh(), 36e5); setInterval(go, 6 * 36e5);
+}
+
 const DOH = { cloudflare: 'https://cloudflare-dns.com/dns-query', quad9: 'https://dns.quad9.net/dns-query', iij: 'https://public.dns.iij.jp/dns-query' };
 const api = {
   config(c) {
     cfg = { ...cfg, ...c };
     app.configureHostResolver(DOH[cfg.doh] ? { secureDnsMode: 'secure', secureDnsServers: [DOH[cfg.doh]] } : { secureDnsMode: 'off' });
-    return { trackers: trackers.size, osKey: osKey() };
+    startUpdates(); return { trackers: trackers.size, osKey: osKey(), lists: listState(), update: updater.state, device: os.hostname().replace(/\.local$/, '') };
   },
   answer(id, ok) { asks.get(id)?.(ok === true); asks.delete(id); },
   overlay(color, symbolColor) { if (process.platform !== 'darwin') try { win.setTitleBarOverlay({ color, symbolColor, height: 40 }); } catch {} },
+  'lists.refresh': async () => { await lists.refresh(true); return listState(); },
+  'update.check': () => updater.check(cfg.update === 'install' ? 'install' : 'look'),
+  'update.install': () => updater.check('install'),
+  'update.restart': () => { app.relaunch(); app.quit(); },
+  'sync.status': () => sy.status(), 'sync.start': o => sy.start(o), 'sync.run': b => sy.run(b), 'sync.stop': () => sy.stop(), 'sync.code': () => sy.code(),
+  'sync.folder': async () => (await dialog.showOpenDialog(win, { title: '同期に使うフォルダーを選ぶ', properties: ['openDirectory', 'createDirectory'] })).filePaths[0],
+  ...Object.fromEntries(Object.entries(exts.api).map(([k, f]) => [k, (...a) => f(win, ...(k === 'ext.pick' ? [] : a))])),
   async clear(part) { if (!/^(persist:space-|private)/.test(part)) return; const s = session.fromPartition(part); await s.clearStorageData(); await s.clearCache(); },
   'vault.status': () => vault.status(),
   'vault.setup': pw => vault.setup(pw),
@@ -117,7 +172,9 @@ app.on('web-contents-created', (_e, wc) => {
   });
   if (wc.getType() === 'webview') {
     wc.setWebRTCIPHandlingPolicy('default_public_interface_only'); // ローカルIPを漏らさない
-    wc.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) send('open', { url, wc: wc.id }); return { action: 'deny' }; });
+    wc.setWindowOpenHandler(({ url }) => { const from = wc.getURL(); // 広告の窓は開かない
+      if (/^https?:/.test(url) && guarded(from) && siteOf(from) !== siteOf(url) && (trackers.match(new URL(url)) || lists.engine?.match(ask({ id: 0, webContentsId: wc.id, url, resourceType: 'subFrame' }, from)).match)) { send('blocked', { wc: wc.id, host: new URL(url).hostname, cat: '広告', site: new URL(from).hostname }); return { action: 'deny' }; }
+      if (/^https?:/.test(url)) send('open', { url, wc: wc.id }); return { action: 'deny' }; });
     const guard = (ev, url) => { if (!/^(https?:|about:blank|blob:)/.test(url)) ev.preventDefault(); };
     wc.on('will-navigate', guard); wc.on('will-redirect', guard);
     wc.on('context-menu', (_v, p) => Menu.buildFromTemplate([
@@ -155,8 +212,10 @@ app.whenReady().then(() => {
     if (u.host !== 'ui' || !p.startsWith(UI + path.sep)) return new Response('', { status: 404 });
     const r = await net.fetch(pathToFileURL(p).href), h = new Headers(r.headers); h.set('Content-Security-Policy', CSP); return new Response(r.body, { status: r.status, headers: h });
   });
+  lists.init(path.join(app.getPath('userData'), 'lists'), () => send('lists', listState()));
+  exts.init(path.join(app.getPath('userData'), 'extensions'));
   // グラウンド自身の通信を記録する。何もなければ一覧は空のまま。
-  session.defaultSession.webRequest.onBeforeRequest((d, done) => { if (/^(https?|wss?):/.test(d.url)) send('own', { url: d.url }); done({}); });
+  session.defaultSession.webRequest.onBeforeRequest((d, done) => { if (/^(https?|wss?):/.test(d.url)) send('own', { url: d.url, why: ownNet.why.get(new URL(d.url).hostname) }); done({}); });
   menu(); createWindow();
   powerMonitor.on('lock-screen', lockVault); powerMonitor.on('suspend', lockVault);
   setInterval(() => {

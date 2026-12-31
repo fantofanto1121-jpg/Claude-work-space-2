@@ -1,14 +1,17 @@
 {
   "name": "ground-browser",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "グラウンド: 静かなブラウザの画面試作",
-  "main": "app/main.js",
+  "main": "app/boot.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/vault.test.js"
+    "test": "node --test test/*.test.js",
+    "sync-server": "node tools/sync-server.js",
+    "release": "node tools/release.js"
   },
   "dependencies": {
+    "@ghostery/adblocker": "^2.20.6",
     "hash-wasm": "^4.13.0",
     "tldts": "^7.6.10"
   },
