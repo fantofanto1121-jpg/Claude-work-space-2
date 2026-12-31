@@ -3,7 +3,7 @@
 {
 const $ = s => document.querySelector(s), body = document.body, main = $('#main'), esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), uid = () => crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2);
 const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } }, web = u => typeof u === 'string' && /^https?:\/\/[^\s/]/i.test(u);
-const LOOKS = { strata: ['地層', '#F3EADC'], dusk: ['夕暮れ', '#26354D'], contour: ['等高線', '#18211D'] };
+const LOOKS = { strata: ['地層', '#F3EADC'], dusk: ['夕暮れ', '#26354D'], contour: ['等高線', '#18211D'], sea: ['海辺', '#D9E6E4'] };
 const ENGINES = { duckduckgo: ['DuckDuckGo', 'https://duckduckgo.com/?q='], google: ['Google', 'https://www.google.com/search?q='], bing: ['Bing', 'https://www.bing.com/search?q='], yahoo: ['Yahoo! JAPAN', 'https://search.yahoo.co.jp/search?p='] };
 const JUMPS = { w: ['Wikipedia', 'https://ja.wikipedia.org/w/index.php?search='], yt: ['YouTube', 'https://www.youtube.com/results?search_query='], map: ['OpenStreetMap', 'https://www.openstreetmap.org/search?query='], tr: ['Google翻訳', 'https://translate.google.com/?sl=auto&tl=ja&op=translate&text='], d: ['コトバンク', 'https://kotobank.jp/search?q='] };
 const TILES = [['mail', 'メール', 'https://mail.google.com/'], ['calendar', '予定表', 'https://calendar.google.com/'], ['pin', '地図', 'https://www.openstreetmap.org/'], ['doc', '資料', 'https://drive.google.com/'], ['cap', '学習', 'https://ja.wikipedia.org/'], ['book', '読みもの', 'https://www.aozora.gr.jp/']];
@@ -86,7 +86,8 @@ function hits() {
   if (!v) { $('#hits').innerHTML = S.history.slice(0, 8).map(x => row('clock', x.title, hostOf(x.url), go(x.url, x.title))).join('') || '<p style="padding:8px 10px;color:var(--psub);line-height:1.9">「1200*1.1」で計算、「10km」や「3坪」で換算、「w 図書館」でWikipediaを探せます。</p>'; return; }
   const n = calc(v), c = convert(v), j = /^(\S+)\s+(.+)$/.exec(v), to = j && jumpOf(j[1].toLowerCase()), u = toUrl(v), direct = !u.startsWith(ENGINES[S.engine][1]), w = v.toLowerCase(), seen = new Set();
   $('#hits').innerHTML = (n === null ? '' : row('calc', '= ' + n.toLocaleString('ja-JP', { maximumFractionDigits: 10 }), '押すと写します', `data-do="copy:${n}"`, 'num')) + (c ? row('calc', `= ${c.v.toLocaleString('ja-JP', { maximumFractionDigits: 6 })} ${c.u}`, '押すと写します', `data-do="copy:${c.v}"`, 'num') : '') + (to ? row('search', j[2], to[0] + 'で探す', go(to[1](j[2]), j[2])) : '')
-    + row(direct ? 'open' : 'search', v, direct ? 'このアドレスを開く' : ENGINES[S.engine][0] + 'で検索', go(u, v)) + [...S.marks.map(x => ['bookmark', x]), ...S.history.map(x => ['clock', x])].filter(([, x]) => (x.title + ' ' + x.url).toLowerCase().includes(w) && !seen.has(x.url) && seen.add(x.url)).slice(0, 12).map(([i, x]) => row(i, x.title || x.url, hostOf(x.url), go(x.url, x.title))).join('');
+    + row(direct ? 'open' : 'search', v, direct ? 'このアドレスを開く' : ENGINES[S.engine][0] + 'で検索', go(u, v)) + [...S.marks.map(x => ['bookmark', x]), ...S.history.map(x => ['clock', x])].filter(([, x]) => (x.title + ' ' + x.url).toLowerCase().includes(w) && !seen.has(x.url) && seen.add(x.url)).slice(0, 12).map(([i, x]) => row(i, x.title || x.url, hostOf(x.url), go(x.url, x.title))).join('')
+    + S.notes.filter(x => x.text.toLowerCase().includes(w)).slice(0, 4).map(x => row('note', x.text.trim().split('\n').find(l => l.toLowerCase().includes(w)) || x.text, 'メモ', `data-do="sopen:note:${x.id}"`)).join('') + S.todos.filter(x => !x.done && x.s.toLowerCase().includes(w)).slice(0, 3).map(x => row('check', x.s, 'やること', 'data-do="sopen:todo"')).join('') + Daily.find(v).map(x => row(x.i, x.b, x.s, `data-do="sopen:${esc(x.to)}"`)).join('');
 }
 /* 操作の札 */
 function sheet(html) { back = document.activeElement; $('#act').innerHTML = html; $('#act').hidden = $('#shade').hidden = false; $('#act').scrollTop = 0; $('#act').querySelector('button,input')?.focus({ preventScroll: true }); }
@@ -107,7 +108,7 @@ function restore(txt) {
   if (typeof b.look === 'string' && Object.hasOwn(LOOKS, b.look)) S.look = S.lookKept = b.look; byTime(); if (!S.focus.sites.length) S.focus.sites = sitesOf(arr(b.focusSites).filter(x => typeof x === 'string').join(' ')); save(); return [m.length, n.length, s.length, d.length, dy, jn, dn];
 }
 async function exportAll() {
-  const f = new File([JSON.stringify({ kind: 'ground-backup', v: 1, marks: S.marks, notes: S.notes, sets: S.sets, todos: S.todos, days: S.days, daily: { diary: S.daily.diary, habits: S.daily.habits, clocks: S.daily.clocks }, jumps: S.jumps, tiles: S.tiles.every(t => t[0]) ? S.tiles : [], look: S.lookAuto ? S.lookKept : S.look, focusSites: S.focus.sites }, null, 1)], `Ground-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
+  const f = new File([JSON.stringify({ kind: 'ground-backup', v: 1, marks: S.marks, notes: S.notes, sets: S.sets, todos: S.todos, days: S.days, daily: Daily.copyOf(), jumps: S.jumps, tiles: S.tiles.every(t => t[0]) ? S.tiles : [], look: S.lookAuto ? S.lookKept : S.look, focusSites: S.focus.sites }, null, 1)], `Ground-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
   if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1e4); toast('控えを保存しました');
 }
@@ -118,7 +119,7 @@ let sure = '', sureT; const twice = (k, t) => { if (sure === k) { sure = ''; ret
 async function act(cmd, el) {
   const [c, a, i] = cmd.split(':');
   switch (c) {
-    case 'page': if (page === 'notes' && note) tidy(); page = a; q = nq = ''; draw(true); break;
+    case 'page': Say.stop(); if (page === 'notes' && note) tidy(); page = a; q = nq = ''; draw(true); break;
     case 'tab': tab = a; q = ''; draw(true); break;
     case 'search': openSearch(); break; case 'searchoff': closeSearch(); break; case 'off': off(); break;
     case 'copy': copy(cmd.slice(5)); break;
@@ -146,12 +147,14 @@ async function act(cmd, el) {
     case 'set': { const s = S.sets[a]; sheet(`<h2>${esc(s.name)}</h2><p>${s.tabs.length}件。1つずつ開きます。</p><div class="list" style="margin:0">${s.tabs.map(t => `<div class="it"><button data-open="${esc(t.url)}" data-title="${esc(t.title)}"><span class="ltr" style="--c:${colorOf(hostOf(t.url))}">${esc([...(t.title || hostOf(t.url))][0].toUpperCase())}</span><div><b>${esc(t.title || t.url)}</b><small>${esc(hostOf(t.url))}</small></div></button></div>`).join('')}</div>`); break; }
     case 'clearhist': if (twice('h', 'もう一度押すと、履歴をすべて消します')) { S.history = []; save(); draw(true); } break;
     case 'notenew': { const n = { id: uid(), text: '', url: '', title: '', t: Date.now() }; S.notes.unshift(n); note = n.id; draw(true); $('#ed').focus(); break; }
-    case 'note': note = a; draw(true); break; case 'noteback': tidy(); draw(true); break;
-    case 'notemore': { const n = S.notes.find(x => x.id === note); sheet(`<h2>メモ</h2>${mi('tack', n.pin ? '固定を外す' : '上に固定する', 'notepin')}${mi('copy', '文章を写す', 'notecopy')}${navigator.share ? mi('open', '共有する', 'noteshare') : ''}${n.url ? `<button class="mi" data-open="${esc(n.url)}">${icon('open')}元のページを開く</button>` : ''}${mi('trash', 'このメモを消す', 'notedel')}`); break; }
+    case 'note': note = a; draw(true); break; case 'noteback': Say.stop(); tidy(); draw(true); break;
+    case 'notemore': { const n = S.notes.find(x => x.id === note); sheet(`<h2>メモ</h2>${mi('tack', n.pin ? '固定を外す' : '上に固定する', 'notepin')}${mi('sound', Say.on ? '読み上げを止める' : '読み上げる', 'notesay')}${mi('copy', '文章を写す', 'notecopy')}${navigator.share ? mi('open', '共有する', 'noteshare') : ''}${n.url ? `<button class="mi" data-open="${esc(n.url)}">${icon('open')}元のページを開く</button>` : ''}${mi('trash', 'このメモを消す', 'notedel')}`); break; }
     case 'notecopy': copy(S.notes.find(x => x.id === note).text); off(); break;
     case 'noteshare': { const n = S.notes.find(x => x.id === note); off(); navigator.share({ text: n.text }).catch(() => {}); break; }
     case 'notedel': S.notes = S.notes.filter(x => x.id !== note); note = null; save(); off(); draw(true); toast('消しました'); break;
-    case 'ntab': ntab = a; draw(true); break;
+    case 'sopen': closeSearch(); if (a === 'todo') return act('todo'); if (a === 'note') { page = 'notes'; ntab = 'notes'; note = i; draw(true); } else Daily.open(a, i); break;
+    case 'notesay': { const n = S.notes.find(x => x.id === note); off(); if (Say.on) Say.stop(); else if (!Say.talk(n.text)) toast('この端末に、使える読み上げの声がありません'); break; }
+    case 'ntab': Say.stop(); ntab = a; draw(true); break;
     case 'todo': page = 'notes'; ntab = 'todo'; note = null; draw(true); break;
     case 'todotick': { const x = S.todos.find(y => y.id === a); if (!x) break; x.done = !x.done; x.t = Date.now(); save(); draw(); if (page === 'home') toast(`済みにしました: ${x.s.slice(0, 20)}`); break; }
     case 'tododel': S.todos = S.todos.filter(x => x.id !== a); save(); draw(); toast('消しました'); break;
