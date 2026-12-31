@@ -27,6 +27,17 @@ const ICONS = {
   copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.500v-4h-11v11h4"/>',
   puzzle: '<path d="M9.5 5.500a2 2 0 1 1 4 0V7H18v4.500h-1.500a2 2 0 1 0 0 4H18V20H5v-4.500h1.500a2 2 0 1 0 0-4H5V7h4.500Z"/>',
   sync: '<path d="M19 10.500A7.2 7.2 0 0 0 6 7.700L4.5 9.500M4.5 5v4.500H9M5 13.500a7.2 7.2 0 0 0 13 2.800l1.5-1.800M19.5 19v-4.500H15"/>',
+  tools: '<path d="M4.5 19.500 13 11M14.500 4.500a5 5 0 0 0-1.800 6.800l-8 8 0 0a1.700 1.700 0 0 0 2.400 2.400l0 0 8-8a5 5 0 0 0 6.300-6.500l-3 3-3.200-.8-.8-3.200 3-3a5 5 0 0 0-2.900 1.300Z"/>',
+  split: '<rect x="3.500" y="5" width="17" height="14" rx="1.5"/><path d="M12 5v14"/>',
+  contrast: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/>',
+  note: '<path d="M5 4.500h14v10l-5 5H5Z"/><path d="M19 14.500h-5v5M8.500 9h7M8.500 12.500h4"/>',
+  camera: '<path d="M4 8h3.500L9 5.500h6L16.500 8H20v11H4Z"/><circle cx="12" cy="13" r="3.300"/>',
+  pip: '<path d="M20 11V6H4v12h6"/><rect x="12.500" y="13.500" width="8" height="5.500" rx="1"/>',
+  tack: '<path d="M9 4h6l-.8 6 3.300 3.500h-11L9.800 10ZM12 13.500V20"/>',
+  sound: '<path d="M4.500 9.500H8l4.500-4v13l-4.500-4H4.500ZM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.700 7.700 0 0 1 0 11"/>',
+  mute: '<path d="M4.500 9.500H8l4.500-4v13l-4.500-4H4.500ZM16 9.500l5 5M21 9.500l-5 5"/>',
+  down: '<path d="M12 4v11M7 10.500l5 5 5-5M5 19.500h14"/>',
+  stop: '<rect x="7" y="7" width="10" height="10" rx="1"/>',
   eye: '<path d="M3 12c2.5-4 5.5-6 9-6s6.5 2 9 6c-2.5 4-5.5 6-9 6s-6.5-2-9-6Z"/><circle cx="12" cy="12" r="2.5"/>',
 };
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;

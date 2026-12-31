@@ -223,3 +223,26 @@ body.full #tabs,body.full #bar{display:none}body.full #views{inset:0;border-radi
 .says{margin:0 0 16px;padding-left:1.3em}.says li{margin:5px 0}
 .form .seg{margin:0}
 @media(max-width:760px){#sheet .cx{right:0;top:0;width:56px;height:62px;border-radius:0;background:var(--ph)}#sheet .cx:hover{background:var(--ph)}}
+/* ページの道具 */
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 8px}
+.tools button{display:grid;justify-items:center;align-content:center;gap:8px;height:84px;padding:0 4px;border-radius:12px;background:var(--ph);font-size:12px;line-height:1.35;text-align:center}.tools button:hover{box-shadow:inset 0 0 0 1px var(--mark)}.tools .i{width:22px;height:22px;color:var(--mark)}
+.tools [aria-pressed=true]{background:var(--acc);color:var(--accink)}.tools [aria-pressed=true] .i{color:inherit}
+.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mi .dot{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none;margin:0 7px}
+.tab.pin{flex:0 0 auto!important;width:112px;min-width:0!important}[data-tabs=left] .tab.pin{width:auto}.tab.pin>.i{width:15px;height:15px;flex:none;color:var(--mark)}.tab.on.pin>.i{color:inherit}.tab.pin [data-close]{display:none}.tab .x.on{opacity:.9}
+/* 2画面 */
+#views.split{background:var(--bar)}#views.split>.show{width:calc(50% - 4px);border-radius:12px;overflow:hidden auto;border-top:3px solid transparent}#views.split>.rt{left:calc(50% + 4px)}#views.split>.now{border-top-color:var(--mark)}
+[data-tabs=left] #views.split,[data-tabs=bottom] #views.split{background:var(--p)}
+/* 体験版の暗い表示（デスクトップ版はページ側に同じ効果をかける） */
+.doc.dark{background:#171717}.doc.dark>.pg{filter:invert(.91) hue-rotate(180deg)}.doc.dark svg.art{filter:invert(1) hue-rotate(180deg)}
+/* 読みやすい表示 */
+.reader{overflow:auto;background:var(--p);color:var(--pink);user-select:text;scrollbar-gutter:stable}
+.rtools{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:6px;padding:12px 18px;background:linear-gradient(var(--p) 72%,transparent)}.rtools span{flex:1}
+.reader article{max-width:min(38em,100% - 48px);margin:26px auto 120px;font-size:var(--rs,19px);line-height:2.05;letter-spacing:.015em;overflow-wrap:anywhere;line-break:strict}
+.reader article>small{color:var(--mark);font-size:13px;font-weight:600}.reader h1{font-size:1.75em;line-height:1.5;margin:.25em 0 1.3em;padding-bottom:.9em;border-bottom:1px solid var(--pl);letter-spacing:0;text-wrap:balance}.reader h2{font-size:1.25em;line-height:1.6;margin:2.3em 0 .7em}.reader h3{font-size:1.06em;margin:1.9em 0 .5em}.reader p{margin:0 0 1.35em}.reader ul{margin:0 0 1.35em;padding-left:1.3em}.reader li{margin:.35em 0}.reader li::marker{color:var(--mark)}
+.reader blockquote{margin:0 0 1.35em;padding:.2em 0 .2em 1.2em;border-left:3px solid var(--mark);color:var(--psub)}.reader pre{font:.8em/1.7 ui-monospace,Consolas,Menlo,monospace;background:var(--ph);border-radius:10px;padding:1em 1.2em;overflow:auto;white-space:pre}
+.reader .say{background:var(--ph);box-shadow:0 0 0 .35em var(--ph);border-radius:3px}
+/* メモ */
+.paper{display:block;width:100%;min-height:360px;resize:vertical;border:0;border-radius:14px;padding:9px 22px;font:16px/36px "Noto Sans JP","Yu Gothic UI",sans-serif;color:var(--pink);background:repeating-linear-gradient(transparent 0 35px,var(--pl) 35px 36px) local 0 9px,var(--ph);margin-bottom:10px;user-select:text}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}.cards button{display:flex;flex-direction:column;gap:4px;min-height:132px;padding:15px 16px;border-radius:14px;background:var(--ph);text-align:left;font-size:13px;overflow:hidden}.cards button:hover{box-shadow:inset 0 0 0 1px var(--mark)}.cards b{font-size:14px;line-height:1.5}.cards span{color:var(--psub);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.cards small{margin-top:auto;color:var(--psub);font-size:12px}
+.prog{display:block;height:4px;border-radius:2px;background:var(--pl);margin-top:7px;overflow:hidden}.prog i{display:block;height:100%;background:var(--acc)}
+#views webview{background:#fff padding-box}

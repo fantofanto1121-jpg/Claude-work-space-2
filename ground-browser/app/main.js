@@ -1,8 +1,8 @@
-const { app, BrowserWindow, Menu, ipcMain, protocol, session, net, safeStorage, webContents, powerMonitor, dialog, shell } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, protocol, session, net, safeStorage, webContents, powerMonitor, dialog, shell, clipboard } = require('electron');
 const path = require('node:path'), fs = require('node:fs'), { pathToFileURL } = require('node:url'), { randomUUID } = require('node:crypto');
 const { getDomain } = require('tldts'), { argon2id } = require('hash-wasm');
 const { Request } = require('@ghostery/adblocker'), os = require('node:os');
-const trackers = require('./trackers'), { Vault, originOf } = require('../ui/js/vault-core');
+const readPage = require('../ui/js/read-page'), trackers = require('./trackers'), { Vault, originOf } = require('../ui/js/vault-core');
 const lists = require('./lists'), exts = require('./extensions'), sync = require('./sync'), updater = require('./updater'), ownNet = require('./net');
 
 const UI = path.join(__dirname, '../ui'), HOME = 'ground://ui/index.html';
@@ -87,7 +87,10 @@ function setupSession(part) {
     const id = randomUUID(); asks.set(id, ok => { grants.set(k, ok); done(ok); }); send('permission', { id, wc: wc.id, origin, perm });
   });
   s.setPermissionCheckHandler((_w, perm, origin) => { if (SAFE.includes(perm)) return true; let o = origin; try { o = new URL(origin).origin; } catch {} return grants.get(`${part}|${o}|${perm}`) === true; });
-  s.on('will-download', (_e, item) => item.once('done', (_v, state) => send('download', { name: item.getFilename(), state })));
+  s.on('will-download', (_e, item) => {
+    const id = randomUUID(); let last = 0; const up = state => tell(id, { item, name: path.basename(item.getSavePath() || item.getFilename()), path: item.getSavePath(), state, got: item.getReceivedBytes(), total: item.getTotalBytes() });
+    item.on('updated', (_v, state) => { if (item.getSavePath() && Date.now() - last > 400) { last = Date.now(); up(state); } }); item.once('done', (_v, state) => { up(state); saves.get(id).item = null; });
+  });
 }
 
 /* ---------- 金庫（鍵はこのプロセスから出さない） ---------- */
@@ -174,6 +177,43 @@ const api = {
     return w.mainFrame ? w.executeJavaScriptInIsolatedWorld(991, [{ code }]) : false;
   },
 };
+/* ---------- ページの道具 ---------- */
+// 保存したものと、この起動中のダウンロード。場所は画面に渡さず、ここで持つ
+const saves = new Map(), RUNS = /\.(exe|msi|msix|appx|bat|cmd|com|scr|pif|ps1|vbs|vbe|js|jse|wsf|hta|lnk|url|reg|jar|cpl|app|command|pkg|dmg|sh|run|desktop|appimage|deb|rpm)$/i;
+const tell = (id, x) => { const s = { ...saves.get(id), ...x }; saves.set(id, s); send('download', { id, name: s.name, state: s.state, got: s.got, total: s.total, runs: RUNS.test(s.name) }); };
+async function saveAs(w, ext, data) {
+  const d = new Date(), z = n => String(n).padStart(2, '0'), stamp = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`;
+  const base = (w.getTitle() || 'Ground').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60).replace(/[. ]+$/, '') || 'Ground', dir = app.getPath('downloads');
+  let name = `${base} ${stamp}.${ext}`, n = 1; while (fs.existsSync(path.join(dir, name))) name = `${base} ${stamp}-${n++}.${ext}`;
+  await fs.promises.mkdir(dir, { recursive: true }); await fs.promises.writeFile(path.join(dir, name), data, { flag: 'wx' }); tell(randomUUID(), { name, path: path.join(dir, name), state: 'completed', got: data.length, total: data.length }); return name;
+}
+const inPage = (w, code, gesture) => w.executeJavaScriptInIsolatedWorld(991, [{ code }], gesture);
+const need = wc => { const w = guest(wc); if (!w) throw new Error('nopage'); return w; };
+Object.assign(api, {
+  async 'page.read'(wc) {
+    const r = await inPage(need(wc), `${readPage};readPage(document)`), s = (x, n) => String(x ?? '').slice(0, n);
+    return { title: s(r?.title, 300), blocks: (Array.isArray(r?.blocks) ? r.blocks : []).slice(0, 1600).map(b => ({ k: ['h2', 'h3', 'p', 'li', 'q', 'pre'].includes(b?.k) ? b.k : 'p', s: s(b?.s, 20000) })) };
+  },
+  async 'page.shot'(wc) { const w = need(wc), i = await w.capturePage(); if (i.isEmpty()) throw new Error('empty'); return saveAs(w, 'png', i.toPNG()); },
+  async 'page.pdf'(wc) { const w = need(wc); return saveAs(w, 'pdf', await w.printToPDF({ printBackground: true, pageSize: 'A4' })); },
+  'page.pip': wc => inPage(need(wc), `(async () => { if (document.pictureInPictureElement) { await document.exitPictureInPicture(); return 'off'; } const v = [...document.querySelectorAll('video')].filter(v => v.videoWidth).sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0]; if (!v) return 'none'; v.disablePictureInPicture = false; await v.requestPictureInPicture(); return 'on'; })()`, true),
+  // 開いているサイトのCookieと保存データだけを消す
+  async 'page.forget'(wc) {
+    const w = need(wc), u = new URL(w.getURL()), s = w.session, site = getDomain(u.hostname) || u.hostname; if (!/^https?:$/.test(u.protocol)) throw new Error('nopage');
+    const own = (await s.cookies.get({})).filter(c => { const d = c.domain.replace(/^\./, ''); return d === site || d.endsWith('.' + site); });
+    for (const c of own) await s.cookies.remove(`http${c.secure ? 's' : ''}://${c.domain.replace(/^\./, '')}${c.path}`, c.name);
+    await s.clearStorageData({ origin: u.origin }); await s.cookies.flushStore(); w.reload(); return own.length;
+  },
+  async 'dl.act'(id, what) {
+    const s = saves.get(id); if (!s) return false;
+    if (what === 'cancel') { s.item?.cancel(); return true; }
+    if (what === 'forget') { if (s.state === 'progressing') return false; return saves.delete(id); }
+    if (s.state !== 'completed' || !fs.existsSync(s.path)) return false;
+    if (what === 'show') { shell.showItemInFolder(s.path); return true; }
+    if (what === 'open' && !RUNS.test(s.name)) return !await shell.openPath(s.path); // 実行できるファイルはここからは開かない
+    return false;
+  },
+});
 const guest = id => { const w = webContents.fromId(id); return w && w.getType() === 'webview' && w.hostWebContents === win.webContents ? w : null; };
 ipcMain.handle('ground', async (e, name, ...args) => {
   if (e.sender !== win?.webContents || !e.senderFrame?.url.startsWith('ground://ui/') || !Object.hasOwn(api, name)) throw new Error('denied');
@@ -223,8 +263,10 @@ app.on('web-contents-created', (_e, wc) => {
   if (wc.getType() === 'webview') {
     wc.setWebRTCIPHandlingPolicy('default_public_interface_only'); // ローカルIPを漏らさない
     openers(wc);
+    wc.on('input-event', (_v, i) => { if (i.type === 'mouseDown') send('touch', { wc: wc.id }); }); // 2画面で、触ったほうを操作先にする
     wc.on('context-menu', (_v, p) => Menu.buildFromTemplate([
-      ...(/^https?:/.test(p.linkURL) ? [{ label: 'リンクを新しいタブで開く', click: () => send('open', { url: p.linkURL, wc: wc.id, back: true }) }, { type: 'separator' }] : []),
+      ...(/^https?:/.test(p.linkURL) ? [{ label: 'リンクを新しいタブで開く', click: () => send('open', { url: p.linkURL, wc: wc.id, back: true }) }, { label: 'リンクを横に並べて開く', click: () => send('open', { url: p.linkURL, wc: wc.id, side: true }) }, { label: 'リンクのアドレスをコピー', click: () => clipboard.writeText(p.linkURL) }, { type: 'separator' }] : []),
+      ...(p.selectionText.trim() ? [{ label: '選んだ文字を検索', click: () => send('picked', { wc: wc.id, to: 'search', text: p.selectionText.trim().slice(0, 500) }) }, { label: '選んだ文字をメモに入れる', click: () => send('picked', { wc: wc.id, to: 'note', text: p.selectionText.trim().slice(0, 20000) }) }, { type: 'separator' }] : []),
       { label: '切り取り', role: 'cut', visible: p.isEditable }, { label: 'コピー', role: 'copy', enabled: !!p.selectionText }, { label: '貼り付け', role: 'paste', visible: p.isEditable },
       { type: 'separator' }, { label: '画像を保存', visible: p.mediaType === 'image', click: () => wc.downloadURL(p.srcURL) }, { label: '検証', click: () => wc.inspectElement(p.x, p.y) },
     ]).popup());
@@ -238,8 +280,8 @@ function menu() {
     ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
     { label: 'タブ', submenu: [c('新しいタブ', 'CmdOrCtrl+T', 'new'), c('タブを閉じる', 'CmdOrCtrl+W', 'close'), c('閉じたタブを開く', 'CmdOrCtrl+Shift+T', 'reopen'), c('次のタブ', 'Ctrl+Tab', 'next'), c('前のタブ', 'Ctrl+Shift+Tab', 'prev')] },
     { label: '編集', submenu: [{ label: '元に戻す', role: 'undo' }, { label: 'やり直す', role: 'redo' }, { label: '切り取り', role: 'cut' }, { label: 'コピー', role: 'copy' }, { label: '貼り付け', role: 'paste' }, { label: 'すべて選択', role: 'selectAll' }, c('ページ内を検索', 'CmdOrCtrl+F', 'find')] },
-    { label: '表示', submenu: [c('コマンドバー', 'CmdOrCtrl+K', 'palette'), c('アドレス欄', 'CmdOrCtrl+L', 'address'), c('再読み込み', 'CmdOrCtrl+R', 'reload'), c('戻る', 'Alt+Left', 'back'), c('進む', 'Alt+Right', 'forward'), c('拡大', 'CmdOrCtrl+Plus', 'zoomin'), c('縮小', 'CmdOrCtrl+-', 'zoomout'), c('等倍', 'CmdOrCtrl+0', 'zoom0'), c('開発者ツール', 'F12', 'devtools')] },
-    { label: '手元', submenu: [c('ブックマークに追加', 'CmdOrCtrl+D', 'star'), c('履歴', 'CmdOrCtrl+H', 'history'), c('金庫', 'CmdOrCtrl+Shift+L', 'vault'), c('設定', 'CmdOrCtrl+,', 'settings')] },
+    { label: '表示', submenu: [c('コマンドバー', 'CmdOrCtrl+K', 'palette'), c('アドレス欄', 'CmdOrCtrl+L', 'address'), c('再読み込み', 'CmdOrCtrl+R', 'reload'), c('戻る', 'Alt+Left', 'back'), c('進む', 'Alt+Right', 'forward'), c('拡大', 'CmdOrCtrl+Plus', 'zoomin'), c('縮小', 'CmdOrCtrl+-', 'zoomout'), c('等倍', 'CmdOrCtrl+0', 'zoom0'), c('読みやすい表示', 'F9', 'reader'), c('横に並べる', 'CmdOrCtrl+Shift+E', 'split'), c('暗い表示', 'CmdOrCtrl+Shift+D', 'dark'), c('いま見えている画面を撮る', 'CmdOrCtrl+Shift+S', 'shot'), c('開発者ツール', 'F12', 'devtools')] },
+    { label: '手元', submenu: [c('ブックマークに追加', 'CmdOrCtrl+D', 'star'), c('履歴', 'CmdOrCtrl+H', 'history'), c('メモ', 'CmdOrCtrl+Shift+M', 'notes'), c('ダウンロード', 'CmdOrCtrl+J', 'downloads'), c('金庫', 'CmdOrCtrl+Shift+L', 'vault'), c('設定', 'CmdOrCtrl+,', 'settings')] },
     ...[1, 2, 3].map(n => ({ ...c('', 'CmdOrCtrl+' + n, 'space' + n), visible: false })),
   ]));
 }
