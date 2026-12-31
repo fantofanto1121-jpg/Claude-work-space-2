@@ -1,0 +1,25 @@
+// 背景の音。録音は使わず、雑音を削ってその場で作る
+const Sound = (() => {
+  const LEN = 7; let ctx, now = null, kind = '', vol = .5;
+  // 終わりと始まりを重ねて、つなぎ目の音を消す
+  const buf = (c, fill) => { const r = c.sampleRate, n = r * LEN, x = r, b = c.createBuffer(2, n, r); for (let ch = 0; ch < 2; ch++) { const s = new Float32Array(n + x), d = b.getChannelData(ch); fill(s, r); for (let i = 0; i < n; i++) d[i] = i < x ? s[i] * Math.sqrt(i / x) + s[n + i] * Math.sqrt(1 - i / x) : s[i]; } return b; };
+  const white = s => { for (let i = 0; i < s.length; i++) s[i] = Math.random() * 2 - 1; };
+  const brown = s => { let v = 0; for (let i = 0; i < s.length; i++) { v = (v + .02 * (Math.random() * 2 - 1)) / 1.02; s[i] = v * 3.5; } };
+  const dots = (rate, make) => (s, r) => { for (let k = 0; k < rate * s.length / r; k++) make(s, Math.random() * s.length | 0, r); };
+  const drop = (s, at, r) => { const f = 1400 + Math.random() * 3200, a = Math.random() ** 3 * .5, l = r * .03; for (let i = 0; i < l && at + i < s.length; i++) s[at + i] += Math.sin(i / r * 6.283 * f * (1 + i / l * .3)) * a * Math.exp(-i / l * 6); };
+  const crack = (s, at, r) => { const a = Math.random() ** 4 * .95, l = r * (.003 + Math.random() * .014); for (let i = 0; i < l && at + i < s.length; i++) s[at + i] += (Math.random() * 2 - 1) * a * Math.exp(-i / l * 4); };
+  function build(c, k, out) {
+    const src = [], play = (fill, ...chain) => { const s = c.createBufferSource(); s.buffer = buf(c, fill); s.loop = true; let n = s; for (const x of chain) { n.connect(x); n = x; } n.connect(out); s.start(); src.push(s); return n; };
+    const f = (type, hz, q = .7) => { const x = c.createBiquadFilter(); x.type = type; x.frequency.value = hz; x.Q.value = q; return x; }, g = v => { const x = c.createGain(); x.gain.value = v; return x; };
+    const sway = (p, hz, depth) => { const o = c.createOscillator(), d = g(depth); o.frequency.value = hz; o.connect(d); d.connect(p); o.start(); src.push(o); };
+    if (k === 'wave') { const a = g(.75), b = g(.055); play(brown, f('lowpass', 520), a); play(white, f('highpass', 1100), f('lowpass', 5200), b); sway(a.gain, .088, .38); sway(a.gain, .053, .18); sway(b.gain, .088, .038); }
+    else if (k === 'rain') { play(white, f('highpass', 700), f('lowpass', 6800), g(.13)); play(brown, f('lowpass', 300), g(.28)); play(dots(38, drop), g(.4)); }
+    else if (k === 'fire') { const a = g(.6); play(brown, f('lowpass', 210), a); sway(a.gain, .31, .14); play(dots(13, crack), f('highpass', 500), g(.8)); }
+    else { const p = f('bandpass', 430, 1.1), a = g(.42); play(white, p, a); sway(p.frequency, .071, 190); sway(p.frequency, .127, 90); sway(a.gain, .093, .17); play(brown, f('lowpass', 160), g(.4)); }
+    return src;
+  }
+  const fade = (n, to, s) => { n.gain.cancelScheduledValues(ctx.currentTime); n.gain.setValueAtTime(n.gain.value, ctx.currentTime); n.gain.linearRampToValueAtTime(to, ctx.currentTime + s); };
+  const stop = () => { if (!now) return; const o = now; now = null; kind = ''; fade(o.out, 0, .8); setTimeout(() => { o.src.forEach(s => s.stop()); o.out.disconnect(); if (!now) ctx.suspend(); }, 900); };
+  const play = k => { ctx ||= new AudioContext(); stop(); ctx.resume(); const out = ctx.createGain(); out.gain.value = 0; out.connect(ctx.destination); now = { out, src: build(ctx, k, out) }; kind = k; fade(out, vol, 1.2); };
+  return { build, play, stop, get kind() { return kind; }, set volume(v) { vol = v; if (now) fade(now.out, v, .1); } };
+})();
