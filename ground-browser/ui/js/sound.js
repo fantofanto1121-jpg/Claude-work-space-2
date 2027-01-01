@@ -1,6 +1,6 @@
 // 背景の音。録音は使わず、雑音を削ってその場で作る
 const Sound = (() => {
-  const LEN = 7; let ctx, now = null, kind = '', vol = .5, until = 0, tm;
+  const LEN = 7; let ctx, vol = .5, until = 0, tm;
   // 終わりと始まりを重ねて、つなぎ目の音を消す
   const buf = (c, fill) => { const r = c.sampleRate, n = r * LEN, x = r, b = c.createBuffer(2, n, r); for (let ch = 0; ch < 2; ch++) { const s = new Float32Array(n + x), d = b.getChannelData(ch); fill(s, r); for (let i = 0; i < n; i++) d[i] = i < x ? s[i] * Math.sqrt(i / x) + s[n + i] * Math.sqrt(1 - i / x) : s[i]; } return b; };
   const white = s => { for (let i = 0; i < s.length; i++) s[i] = Math.random() * 2 - 1; };
@@ -24,9 +24,12 @@ const Sound = (() => {
     else { const p = f('bandpass', 430, 1.1), a = g(.42); play(white, p, a); sway(p.frequency, .071, 190); sway(p.frequency, .127, 90); sway(a.gain, .093, .17); play(brown, f('lowpass', 160), g(.4)); }
     return src;
   }
-  const fade = (n, to, s) => { n.gain.cancelScheduledValues(ctx.currentTime); n.gain.setValueAtTime(n.gain.value, ctx.currentTime); n.gain.linearRampToValueAtTime(to, ctx.currentTime + s); };
-  const halt = (s = .8) => { if (!now) return; const o = now; now = null; kind = ''; fade(o.out, 0, s); setTimeout(() => { o.src.forEach(s => s.stop()); o.out.disconnect(); if (!now) ctx.suspend(); }, s * 1000 + 100); };
+  const on = new Map(); let mix = false; const level = () => vol / Math.sqrt(Math.max(1, on.size));
+  const fade = (n, to, s) => { n.gain.cancelScheduledValues(ctx.currentTime); n.gain.setValueAtTime(n.gain.value, ctx.currentTime); n.gain.linearRampToValueAtTime(to, ctx.currentTime + s); }, even = s => on.forEach(o => fade(o.out, level(), s));
+  const off = (k, s = .8) => { const o = on.get(k); if (!o) return; on.delete(k); fade(o.out, 0, s); setTimeout(() => { o.src.forEach(x => x.stop()); o.out.disconnect(); if (!on.size) ctx.suspend(); }, s * 1000 + 100); }, halt = s => [...on.keys()].forEach(k => off(k, s));
   const timer = min => { clearTimeout(tm); until = min ? Date.now() + min * 6e4 : 0; if (min) tm = setTimeout(() => { until = 0; halt(8); document.dispatchEvent(new Event('sound-end')); }, min * 6e4); }, stop = () => { timer(0); halt(); };
-  const play = k => { ctx ||= new AudioContext(); halt(); ctx.resume(); const out = ctx.createGain(); out.gain.value = 0; out.connect(ctx.destination); now = { out, src: build(ctx, k, out) }; kind = k; fade(out, vol, 1.2); };
-  return { build, play, stop, timer, get until() { return until; }, get kind() { return kind; }, set volume(v) { vol = v; if (now) fade(now.out, v, .1); } };
+  const add = k => { ctx ||= new AudioContext(); ctx.resume(); const out = ctx.createGain(); out.gain.value = 0; out.connect(ctx.destination); on.set(k, { out, src: build(ctx, k, out) }); even(1.2); }, play = k => { halt(); add(k); };
+  // 押した音を流す、止める。重ねるときは3つまで。いっぱいなら false
+  const tap = k => { if (on.has(k)) { if (on.size === 1) stop(); else { off(k); even(1.2); } } else if (mix && on.size) { if (on.size > 2) return false; add(k); } else play(k); return true; };
+  return { build, play, tap, stop, timer, has: k => on.has(k), get names() { return [...on.keys()].map(k => TONES[k][0]).join('と'); }, get mix() { return mix; }, set mix(v) { mix = v; if (!v) [...on.keys()].slice(1).forEach(k => off(k)); if (on.size) even(1.2); }, get until() { return until; }, get kind() { return on.keys().next().value || ''; }, set volume(v) { vol = v; even(.1); } };
 })();
