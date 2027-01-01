@@ -288,6 +288,12 @@ Object.assign(api, {
   },
   'watch.tell'(id, title) { if (!Notification.isSupported()) return; const n = new Notification({ title: 'ページが変わりました', body: String(title).slice(0, 100), icon: ICON, silent: true }); n.on('click', () => { win?.show(); send('cmd', 'watchopen:' + String(id)); }); n.show(); },
   'page.speed': (wc, r) => inPage(need(wc), `(() => { const v = [...document.querySelectorAll('video,audio')]; for (const x of v) { x.defaultPlaybackRate = x.playbackRate = ${[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].includes(r) ? r : 1}; x.preservesPitch = true; } return v.length; })()`),
+  // 手書きの絵を保存する。PNGだけを受け取る
+  async 'sketch.save'(b64) {
+    const b = typeof b64 === 'string' && b64.length < 4e7 ? Buffer.from(b64, 'base64') : Buffer.alloc(0); if (b.length < 100 || b.readUInt32BE(0) !== 0x89504e47) throw new Error('bad image');
+    const r = await dialog.showSaveDialog(win, { title: '手書きの保存先', defaultPath: path.join(app.getPath('pictures'), `Ground-${new Date().toISOString().slice(0, 10)}.png`), filters: [{ name: '画像', extensions: ['png'] }] });
+    if (r.canceled || !r.filePath) return false; await fs.promises.writeFile(r.filePath, b); return true;
+  },
   async 'backup.save'(text) {
     const r = await dialog.showSaveDialog(win, { title: '控えの保存先', defaultPath: path.join(app.getPath('documents'), `Ground-${new Date().toISOString().slice(0, 10)}.json`), filters: [{ name: 'Groundの控え', extensions: ['json'] }] });
     if (r.canceled || !r.filePath) return false; await fs.promises.writeFile(r.filePath, String(text)); return true;
