@@ -1,6 +1,6 @@
 // 背景の景色。すべてコードで描く（画像ファイルは使わない）
 const Scenes = (() => {
-  const W = 1440, H = 900, PAD = 60;
+  const W = 1440, H = 900, PAD = 60; let wide = false;
   // 決まった種から作る乱数。毎回同じ絵になる
   const rng = s => () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0) >>> 0) / 4294967296;
   // 参考画面(720x450)の座標を通る滑らかな稜線
@@ -96,7 +96,7 @@ const Scenes = (() => {
 
   /* ---- 海辺 ---- 朝の海。切り絵のように波を重ねる */
   function sea() {
-    const r = rng(33), HOR = 592, tallView = innerWidth / innerHeight < .8, SX = tallView ? 797 : 1120, BX = tallView ? 628 : 336; // 縦長の画面では、見える幅に日と舟を寄せる
+    const r = rng(33), HOR = 592, tallView = !wide && innerWidth / innerHeight < .8, SX = tallView ? 797 : 1120, BX = tallView ? 628 : 336; // 縦長の画面では、見える幅に日と舟を寄せる
     // 先が立ち、後ろがなだらかな波
     const swell = (y, a, len, ph) => x => { const u = (x / len + ph) % 1, v = (u + 1) % 1, k = v < .62 ? v / .62 : 1 - (v - .62) / .38, s = k * k * (3 - 2 * k); return y - a * s + Math.sin(x / 233 + ph * 9) * a * .35 + Math.sin(x / 97 + ph * 5) * a * .12; };
     const L = [
@@ -118,7 +118,7 @@ const Scenes = (() => {
 
   /* ---- 雪の夜 ---- 谷あいの小さな村。明かりだけを暖かくする */
   function snow() {
-    const r = rng(58), tall = innerWidth / innerHeight < .8, MX = tall ? 872 : 1146, MY = tall ? 92 : 168, VX = tall ? -322 : 0, VY = tall ? 54 : 0; // 縦長の画面では、村を見える幅に寄せる
+    const r = rng(58), tall = !wide && innerWidth / innerHeight < .8, MX = tall ? 872 : 1146, MY = tall ? 92 : 168, VX = tall ? -322 : 0, VY = tall ? 54 : 0; // 縦長の画面では、村を見える幅に寄せる
     const jag = (y, a, s) => x => y - a * (.5 + .5 * Math.sin(x / (118 + s * 9) + s)) * (.6 + .4 * Math.sin(x / 47 + s * 3)) - Math.abs(((x / 64 + s) % 2 + 2) % 2 - 1) * a * .34;
     const M = [{ c: ['#5A6C95', '#70829F'], f: jag(520, 104, 1.4) }, { c: ['#6E81A6', '#8C9DB9'], f: jag(578, 70, 4.1) }];
     const L = [{ c: tall ? ['#6D80A4', '#62769C'] : ['#A3B3CB', '#8799B8'], f: ridge([[0, 318], [140, 308], [300, 322], [460, 312], [600, 300], [720, 308]]) }, { c: ['#C6D3E1', '#A4B5CD'], f: ridge([[0, 352], [120, 362], [280, 346], [430, 350], [580, 366], [720, 352]].map(([x, y]) => [x, y + VY * .55])) }, { c: ['#E3EAF0', '#BECCDD'], f: ridge([[0, 392], [150, 380], [320, 396], [480, 404], [620, 390], [720, 384]].map(([x, y]) => [x, y + VY * .3])) }, { c: ['#F4F7F9', '#D3DEE9'], f: ridge([[0, 430], [180, 424], [340, 434], [520, 422], [720, 430]]) }];
@@ -210,6 +210,8 @@ const Scenes = (() => {
   }
 
   let look, raf;
+  // パズルに使う、真四角に切り取った絵
+  const still = (k, [x, y, s]) => { wide = true; try { return { strata, dusk, sea, snow }[k]().replace(/^<svg [^>]*>/, `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="960" viewBox="${x} ${y} ${s} ${s}">${k === 'strata' ? '<rect x="-60" width="1560" height="900" fill="#F3E3C8"/>' : ''}`); } finally { wide = false; } };
   function draw(next) {
     const el = document.getElementById('scene'); look = next;
     if (look === 'contour') contours(el); else el.innerHTML = look === 'dusk' ? dusk() : look === 'sea' ? sea() : look === 'snow' ? snow() : strata();
@@ -223,5 +225,5 @@ const Scenes = (() => {
     });
     let t; addEventListener('resize', () => { if (look !== 'contour') return; clearTimeout(t); t = setTimeout(() => draw(look), 120); });
   }
-  return { draw, init };
+  return { draw, init, still };
 })();
