@@ -8,6 +8,10 @@ const Sound = (() => {
   const dots = (rate, make) => (s, r) => { for (let k = 0; k < rate * s.length / r; k++) make(s, Math.random() * s.length | 0, r); };
   const drop = (s, at, r) => { const f = 1400 + Math.random() * 3200, a = Math.random() ** 3 * .5, l = r * .03; for (let i = 0; i < l && at + i < s.length; i++) s[at + i] += Math.sin(i / r * 6.283 * f * (1 + i / l * .3)) * a * Math.exp(-i / l * 6); };
   const crack = (s, at, r) => { const a = Math.random() ** 4 * .95, l = r * (.003 + Math.random() * .014); for (let i = 0; i < l && at + i < s.length; i++) s[at + i] += (Math.random() * 2 - 1) * a * Math.exp(-i / l * 4); };
+  // 小川の泡。低い音から上へ抜ける
+  const bubble = (s, at, r) => { const f = 320 + Math.random() ** 2 * 900, a = .05 + Math.random() ** 2 * .3, l = r * (.03 + Math.random() * .06); let p = 0; for (let i = 0; i < l && at + i < s.length; i++) { p += 6.283 * f * (1 + i / l * .7) / r; s[at + i] += Math.sin(p) * a * Math.sin(Math.PI * i / l) ** 2; } };
+  // 虫の声。高い音を細かくふるわせ、ゆっくり大きくして消す
+  const chirp = (hz, beat, sec, v) => (s, at, r) => { const f = hz * (.985 + Math.random() * .03), a = v * (.3 + Math.random() * .7), l = r * sec * (.8 + Math.random() * .5); for (let i = 0; i < l && at + i < s.length; i++) { const t = i / r; s[at + i] += (Math.sin(6.283 * f * t) + Math.sin(12.566 * f * t) * .12) * a * Math.sin(Math.PI * i / l) * Math.max(0, Math.sin(6.283 * beat * t)) ** 1.5; } };
   function build(c, k, out) {
     const src = [], play = (fill, ...chain) => { const s = c.createBufferSource(); s.buffer = buf(c, fill); s.loop = true; let n = s; for (const x of chain) { n.connect(x); n = x; } n.connect(out); s.start(); src.push(s); return n; };
     const f = (type, hz, q = .7) => { const x = c.createBiquadFilter(); x.type = type; x.frequency.value = hz; x.Q.value = q; return x; }, g = v => { const x = c.createGain(); x.gain.value = v; return x; };
@@ -15,6 +19,8 @@ const Sound = (() => {
     if (k === 'wave') { const a = g(.75), b = g(.055); play(brown, f('lowpass', 520), a); play(white, f('highpass', 1100), f('lowpass', 5200), b); sway(a.gain, .088, .38); sway(a.gain, .053, .18); sway(b.gain, .088, .038); }
     else if (k === 'rain') { play(white, f('highpass', 700), f('lowpass', 6800), g(.13)); play(brown, f('lowpass', 300), g(.28)); play(dots(38, drop), g(.4)); }
     else if (k === 'fire') { const a = g(.6); play(brown, f('lowpass', 210), a); sway(a.gain, .31, .14); play(dots(13, crack), f('highpass', 500), g(.8)); }
+    else if (k === 'brook') { const a = g(.16), p = f('bandpass', 950, .6); play(white, p, a); sway(p.frequency, .21, 180); sway(p.frequency, .37, 90); sway(a.gain, .17, .035); play(brown, f('lowpass', 420), g(.2)); play(dots(46, bubble), g(.55)); }
+    else if (k === 'insect') { play(dots(1.1, chirp(4150, 27, 1.1, .2)), g(.6)); play(dots(.8, chirp(3350, 17, .7, .16)), g(.5)); play(dots(.9, chirp(5200, 38, 1.5, .07)), g(.5)); play(brown, f('lowpass', 240), g(.22)); }
     else { const p = f('bandpass', 430, 1.1), a = g(.42); play(white, p, a); sway(p.frequency, .071, 190); sway(p.frequency, .127, 90); sway(a.gain, .093, .17); play(brown, f('lowpass', 160), g(.4)); }
     return src;
   }

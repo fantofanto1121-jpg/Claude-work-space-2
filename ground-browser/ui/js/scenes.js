@@ -116,6 +116,32 @@ const Scenes = (() => {
     return svg(`<defs>${defs}</defs><rect x="-60" width="1560" height="900" fill="url(#ssky)"/><circle cx="${SX}" cy="530" r="330" fill="url(#shalo)"/>${cl}<circle class="sun" cx="${SX}" cy="${tallView ? 588 : 532}" r="${tallView ? 36 : 46}" fill="#E48C64"/><path d="${gull(905, 330, 1)}${gull(960, 352, .7)}${gull(868, 362, .6)}${gull(420, 300, .8)}" fill="none" stroke="#3E5D63" stroke-opacity=".62" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>${tallView ? isle(400, 240, 44, '#B4CBC6', 7) + isle(520, 170, 26, '#9DBBB8', 9) + isle(880, 260, 40, '#A9C3BF', 6) : isle(-80, 420, 66, '#B4CBC6', 7) + isle(150, 330, 40, '#9DBBB8', 9) + isle(1240, 330, 54, '#A9C3BF', 6)}<rect x="-60" y="${HOR}" width="1560" height="320" fill="url(#ssea)"/><path d="${far}" stroke="#fff" stroke-opacity=".34" stroke-width="1.3" stroke-linecap="round"/><path d="${glint}" stroke="#F9C9A0" stroke-opacity=".8" stroke-width="1.7" stroke-linecap="round"/>${waves}`);
   }
 
+  /* ---- 雪の夜 ---- 谷あいの小さな村。明かりだけを暖かくする */
+  function snow() {
+    const r = rng(58), tall = innerWidth / innerHeight < .8, MX = tall ? 872 : 1146, MY = tall ? 92 : 168, VX = tall ? -322 : 0, VY = tall ? 54 : 0; // 縦長の画面では、村を見える幅に寄せる
+    const jag = (y, a, s) => x => y - a * (.5 + .5 * Math.sin(x / (118 + s * 9) + s)) * (.6 + .4 * Math.sin(x / 47 + s * 3)) - Math.abs(((x / 64 + s) % 2 + 2) % 2 - 1) * a * .34;
+    const M = [{ c: ['#5A6C95', '#70829F'], f: jag(520, 104, 1.4) }, { c: ['#6E81A6', '#8C9DB9'], f: jag(578, 70, 4.1) }];
+    const L = [{ c: tall ? ['#6D80A4', '#62769C'] : ['#A3B3CB', '#8799B8'], f: ridge([[0, 318], [140, 308], [300, 322], [460, 312], [600, 300], [720, 308]]) }, { c: ['#C6D3E1', '#A4B5CD'], f: ridge([[0, 352], [120, 362], [280, 346], [430, 350], [580, 366], [720, 352]].map(([x, y]) => [x, y + VY * .55])) }, { c: ['#E3EAF0', '#BECCDD'], f: ridge([[0, 392], [150, 380], [320, 396], [480, 404], [620, 390], [720, 384]].map(([x, y]) => [x, y + VY * .3])) }, { c: ['#F4F7F9', '#D3DEE9'], f: ridge([[0, 430], [180, 424], [340, 434], [520, 422], [720, 430]]) }];
+    let stars = ''; for (let k = 0; k < 120; k++) { const y = r() ** 1.4 * 430, b = r(); stars += `<circle cx="${(r() * W).toFixed(1)}" cy="${y.toFixed(1)}" r="${(.5 + b * b * 1.3).toFixed(2)}" fill="${b > .86 ? '#F8E6BF' : '#fff'}" fill-opacity="${((1 - y / 470) * (.35 + b * .5)).toFixed(2)}"/>`; }
+    // 雪をかぶった木
+    const fir = (x, y, h, c) => { const w = h * .3; let a = '', b = ''; for (let i = 0; i < 4; i++) { const t = y - h + h * .2 * i, e = t + h * .31, q = w * (.42 + i * .2); a += `M${x} ${t.toFixed(1)}L${(x + q).toFixed(1)} ${e.toFixed(1)}Q${x} ${(e + h * .035).toFixed(1)} ${(x - q).toFixed(1)} ${e.toFixed(1)}Z`; b += `M${x} ${t.toFixed(1)}L${(x + q * .74).toFixed(1)} ${(t + h * .23).toFixed(1)}q${(-q * .3).toFixed(1)} ${(h * .045).toFixed(1)} ${(-q * .56).toFixed(1)} ${(-h * .012).toFixed(1)}t${(-q * .58).toFixed(1)} ${(h * .02).toFixed(1)}L${(x - q * .6).toFixed(1)} ${(t + h * .2).toFixed(1)}Z`; } return `<path d="M${x - h * .022} ${y - h * .1}h${h * .044}v${h * .12}h${-h * .044}Z" fill="#2E2A36"/><path d="${a}" fill="${c}"/><path d="${b}" fill="#EEF3F7" fill-opacity=".93"/>`; };
+    let far = ''; for (let k = 0; k < 96; k++) { const x = r() * (W + 60) - 30, y = L[0].f(x) + 3, h = 11 + r() * 19; far += `M${x.toFixed(1)} ${(y - h).toFixed(1)}l${(h * .24).toFixed(1)} ${h.toFixed(1)}h${(-h * .48).toFixed(1)}Z`; }
+    const win = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="#F7CF8A"/><path d="M${x + w / 2} ${y}v${h}M${x} ${y + h / 2}h${w}" stroke="#6B4632" stroke-width="1.6"/>`;
+    // 家。壁、切妻の側、雪の屋根、つらら、煙突
+    const house = (x, y, s, flip) => `<g transform="translate(${x} ${y}) scale(${flip ? -s : s} ${s})"><ellipse cx="6" cy="5" rx="92" ry="17" fill="#F4BE78" opacity=".3"/><path d="M26 -84h13v34H26z" fill="#4A3A44"/><path d="M23 -89h19v7H23z" fill="#F4F7F9"/><path d="M-50 -42H54V2H-50z" fill="#54414A"/><path d="M-50 -42L-24 -72L2 -42V2H-50z" fill="#6B5152"/><path d="M-50 -28H54M-50 -14H54" stroke="#2B2230" stroke-opacity=".24"/><path d="M-24 -76L44 -76Q50 -75 66 -40Q60 -33 52 -37T34 -36T14 -37L2 -37Z" fill="#F4F7F9"/><path d="M-24 -76L6 -38L1 -34Q-8 -44 -24 -65Q-40 -44 -50 -33Q-58 -32 -57 -38Z" fill="#DCE6EF"/><path d="M14 -37v7M27 -36v5M40 -36v8M52 -37v5" stroke="#F4F7F9" stroke-width="2" stroke-linecap="round"/>${win(-33, -36, 18, 17)}${win(14, -27, 15, 15)}${win(35, -27, 15, 15)}<path d="M-9 -24h12V2h-12z" fill="#3A2A30"/><path d="M-60 2Q0 -7 64 2T-60 2Z" fill="#F4F7F9"/></g>`;
+    const smoke = (x, y, s) => `<path d="M${x} ${y}c${-9 * s} ${-16 * s} ${13 * s} ${-25 * s} ${5 * s} ${-44 * s}s${14 * s} ${-27 * s} ${7 * s} ${-51 * s}c${16 * s} ${20 * s} ${2 * s} ${33 * s} ${7 * s} ${51 * s}s${-14 * s} ${27 * s} ${-12 * s} ${44 * s}Z" fill="#E6ECF4" fill-opacity=".34"/>`;
+    const H1 = [1000 + VX, L[1].f(1000 + VX) + 10, .78], H2 = [1158 + VX, L[1].f(1158 + VX) + 24, 1.06], H3 = [872 + VX, L[1].f(872 + VX) + 34, .92];
+    // 村から手前へ続く足あと
+    let steps = ''; for (let k = 0; k < 30; k++) { const t = k / 29, x = H3[0] + 4 - t * 150 + Math.sin(t * 5) * 44, y = H3[1] + 16 + t * 130, s = 1.4 + t * 3; steps += `<ellipse cx="${(x + (k % 2 ? 1 : -1) * s * 1.7).toFixed(1)}" cy="${y.toFixed(1)}" rx="${s.toFixed(1)}" ry="${(s * .62).toFixed(1)}"/>`; }
+    const shade = f => `<path d="${[14, 31, 52].map((o, k) => line(x => f(x) + o + Math.sin(x / (130 + k * 40) + k) * 7, 24)).join('')}" fill="none" stroke="#7F93B4" stroke-opacity=".17" stroke-width="2" stroke-dasharray="260 130 90 200" stroke-linecap="round"/>`;
+    const firs = l => l.map(([x, h, d, c]) => fir(x, d(x) + 6, h, c)).join(''), A = L[1].f, B = L[2].f, C = L[3].f;
+    const defs = grad('nsky', [[0, '#1A2540'], [.25, '#253456'], [.48, '#3E5079'], [.66, '#6E80A3']]) + M.map((l, i) => grad('nm' + i, [[.2, l.c[0]], [.75, l.c[1]]])).join('') + L.map((l, i) => grad('nl' + i, [[0, l.c[0]], [.5, l.c[1]]])).join('') + '<radialGradient id="nhalo"><stop offset="0" stop-color="#F6E9C6" stop-opacity=".42"/><stop offset=".3" stop-color="#C9D3E2" stop-opacity=".15"/><stop offset="1" stop-color="#C9D3E2" stop-opacity="0"/></radialGradient>';
+    const land = i => `<path d="${area(L[i].f)}" fill="url(#nl${i})"/>${shade(L[i].f)}<path d="${line(L[i].f)}" fill="none" stroke="#fff" stroke-opacity="${.3 + i * .14}" stroke-width="2"/>`;
+    const peaks = M.map((l, i) => `<path d="${area(l.f)}" fill="url(#nm${i})"/><path d="${line(l.f)}" fill="none" stroke="#E8EEF5" stroke-opacity="${.5 - i * .14}" stroke-width="2"/>`).join('');
+    const layers = [`${peaks}<path d="${far}" fill="#4C5E80"/>${land(0)}`, `${firs(tall ? [[524, 62, A, '#3A4E63'], [606, 54, A, '#31445A'], [926, 74, A, '#31445A']] : [[120, 104, A, '#3A4E63'], [176, 138, A, '#31445A'], [232, 92, A, '#3A4E63'], [742, 96, A, '#3A4E63'], [1278, 142, A, '#31445A'], [1336, 104, A, '#3A4E63']])}${land(1)}${smoke(H1[0] + 25, H1[1] - 68, .8)}${house(...H1)}${smoke(H2[0] - 34, H2[1] - 92, 1.1)}${house(...H2, 1)}${smoke(H3[0] + 30, H3[1] - 80, .95)}${house(...H3)}`, `${land(2)}<g fill="#7F93B4" fill-opacity=".5">${steps}</g>${firs(tall ? [[506, 104, B, '#2C3F52']] : [[330, 168, B, '#2C3F52'], [402, 122, B, '#33475B'], [1392, 176, B, '#2C3F52']])}`, `${firs(tall ? [[934, 132, C, '#263747']] : [[60, 214, C, '#263747'], [1300, 168, C, '#263747']])}${land(3)}`];
+    return svg(`<defs>${defs}</defs><rect x="-60" width="1560" height="900" fill="url(#nsky)"/>${stars}<circle cx="${MX}" cy="${MY}" r="230" fill="url(#nhalo)"/><circle class="sun" cx="${MX}" cy="${MY}" r="${tall ? 26 : 40}" fill="#F5E9CC"/>${layers.map((l, i) => `<g class="ly" style="--d:${i}">${l}</g>`).join('')}`);
+  }
+
   /* ---- 等高線 ---- */
   const topo = { cell: 8 };
   function height(x, y) { // 0..144, 0..9 の仮想地形（標高 m）
@@ -186,7 +212,7 @@ const Scenes = (() => {
   let look, raf;
   function draw(next) {
     const el = document.getElementById('scene'); look = next;
-    if (look === 'contour') contours(el); else el.innerHTML = look === 'dusk' ? dusk() : look === 'sea' ? sea() : strata();
+    if (look === 'contour') contours(el); else el.innerHTML = look === 'dusk' ? dusk() : look === 'sea' ? sea() : look === 'snow' ? snow() : strata();
   }
   function init() {
     document.documentElement.style.setProperty('--grain', grain());

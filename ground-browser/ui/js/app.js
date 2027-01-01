@@ -8,7 +8,7 @@ const hostOf = u => { try { return new URL(u).hostname; } catch { return ''; } }
 const fmt = n => n.toLocaleString('ja-JP');
 
 /* ===== 状態 ===== */
-const LOOKS = { strata: ['地層', 'top'], dusk: ['夕暮れ', 'left'], contour: ['等高線', 'bottom'], sea: ['海辺', 'top'] };
+const LOOKS = { strata: ['地層', 'top'], dusk: ['夕暮れ', 'left'], contour: ['等高線', 'bottom'], sea: ['海辺', 'top'], snow: ['雪の夜', 'left'] };
 const COLORS = ['#A9502F', '#6F7F5C', '#C49045', '#5B4038', '#5C7F8A', '#9A6B7C'];
 const ENGINES = { duckduckgo: ['DuckDuckGo', 'https://duckduckgo.com/?q='], google: ['Google', 'https://www.google.com/search?q='], bing: ['Bing', 'https://www.bing.com/search?q='], yahoo: ['Yahoo! JAPAN', 'https://search.yahoo.co.jp/search?p='] };
 const JUMPS = { w: ['Wikipedia', 'https://ja.wikipedia.org/w/index.php?search='], yt: ['YouTube', 'https://www.youtube.com/results?search_query='], map: ['OpenStreetMap', 'https://www.openstreetmap.org/search?query='], tr: ['Google翻訳', 'https://translate.google.com/?sl=auto&tl=ja&op=translate&text='], d: ['コトバンク', 'https://kotobank.jp/search?q='] };
@@ -227,7 +227,7 @@ function renderHome() {
   const f = ph => `<div class="find">${field('q', ph)}</div>`, hr = new Date().getHours();
   $('#home').innerHTML = head + (L === 'strata' || L === 'sea'
     ? `${logo}<h1 class="wm">Ground</h1>${f('検索するか、アドレスを入力')}${tiles}<div class="foot"><button data-do="guard">今週、${w}件の追跡を止めました</button><button data-do="settings">利用状況の送信はオフ</button></div>`
-    : L === 'dusk' ? `<h1 class="wm">Ground</h1><div class="date">${new Date().toLocaleDateString('ja-JP', { month: 'long', day: 'numeric' })} ${new Date().toLocaleDateString('ja-JP', { weekday: 'long' })}</div>${f('検索、タブ、履歴、操作を入力')}${tiles}<button class="note" data-do="guard"><span><b>${w}件</b><small>今週止めた追跡</small></span><em>詳しく見る</em></button>`
+    : L === 'dusk' || L === 'snow' ? `<h1 class="wm">Ground</h1><div class="date">${new Date().toLocaleDateString('ja-JP', { month: 'long', day: 'numeric' })} ${new Date().toLocaleDateString('ja-JP', { weekday: 'long' })}</div>${f('検索、タブ、履歴、操作を入力')}${tiles}<button class="note" data-do="guard"><span><b>${w}件</b><small>今週止めた追跡</small></span><em>詳しく見る</em></button>`
     : `<div class="in"><h1>${hr >= 18 || hr < 4 ? '今夜は、' : '今日は、'}<br>どこから始めますか。</h1>${f('検索するか、アドレスを入力')}${tiles}</div>`);
   $('#home .tiles').insertAdjacentHTML('afterend', todoHome()); omni($('#home .find'));
 }
@@ -235,7 +235,7 @@ let drawn, homeKey;
 function render() {
   const t = cur(), pos = S.pos === 'auto' ? (S.lookAuto ? 'top' : LOOKS[S.look][1]) : S.pos; // 時刻で変えるときは、タブの場所まで動かさない
   body.dataset.look = S.look; body.dataset.tabs = pos; body.dataset.mode = t?.url ? 'page' : 'home'; body.classList.toggle('wide', S.wide);
-  if (drawn !== S.look) { drawn = S.look; Scenes.draw(S.look); $('#scene').classList.remove('enter'); void $('#scene').offsetWidth; $('#scene').classList.add('enter'); host?.call('overlay', { strata: '#F3EADC', dusk: '#26354D', contour: '#18211D', sea: '#D9E6E4' }[S.look], S.look === 'sea' ? '#17343B' : S.look === 'strata' ? '#2B1C16' : '#F1ECE0'); }
+  if (drawn !== S.look) { drawn = S.look; Scenes.draw(S.look); $('#scene').classList.remove('enter'); void $('#scene').offsetWidth; $('#scene').classList.add('enter'); host?.call('overlay', { strata: '#F3EADC', dusk: '#26354D', contour: '#18211D', sea: '#D9E6E4', snow: '#1C2740' }[S.look], S.look === 'sea' ? '#17343B' : S.look === 'strata' ? '#2B1C16' : '#F1ECE0'); }
   const k = [S.look, pos, S.space, week(), JSON.stringify(S.tiles), S.todoHome && JSON.stringify([S.todos, S.days, day()]), t?.url ? 1 : t?.id].join(); if (k !== homeKey) { homeKey = k; renderHome(); }
   Season.set(S.season, S.look); renderTabs(); renderBar();
   if (live.find && live.find.id !== t?.id) findClose();
