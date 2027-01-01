@@ -3,7 +3,7 @@
 {
 const $ = s => document.querySelector(s), body = document.body, main = $('#main'), esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), uid = () => crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2);
 const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } }, web = u => typeof u === 'string' && /^https?:\/\/[^\s/]/i.test(u);
-const LOOKS = { strata: ['地層', '#F3EADC'], dusk: ['夕暮れ', '#26354D'], contour: ['等高線', '#18211D'], sea: ['海辺', '#D9E6E4'] };
+const LOOKS = { strata: ['地層', '#F3EADC'], dusk: ['夕暮れ', '#26354D'], contour: ['等高線', '#18211D'], sea: ['海辺', '#D9E6E4'], snow: ['雪の夜', '#1C2740'] };
 const ENGINES = { duckduckgo: ['DuckDuckGo', 'https://duckduckgo.com/?q='], google: ['Google', 'https://www.google.com/search?q='], bing: ['Bing', 'https://www.bing.com/search?q='], yahoo: ['Yahoo! JAPAN', 'https://search.yahoo.co.jp/search?p='] };
 const JUMPS = { w: ['Wikipedia', 'https://ja.wikipedia.org/w/index.php?search='], yt: ['YouTube', 'https://www.youtube.com/results?search_query='], map: ['OpenStreetMap', 'https://www.openstreetmap.org/search?query='], tr: ['Google翻訳', 'https://translate.google.com/?sl=auto&tl=ja&op=translate&text='], d: ['コトバンク', 'https://kotobank.jp/search?q='] };
 const TILES = [['mail', 'メール', 'https://mail.google.com/'], ['calendar', '予定表', 'https://calendar.google.com/'], ['pin', '地図', 'https://www.openstreetmap.org/'], ['doc', '資料', 'https://drive.google.com/'], ['cap', '学習', 'https://ja.wikipedia.org/'], ['book', '読みもの', 'https://www.aozora.gr.jp/']];
