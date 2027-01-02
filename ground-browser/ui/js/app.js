@@ -8,7 +8,7 @@ const hostOf = u => { try { return new URL(u).hostname; } catch { return ''; } }
 const fmt = n => n.toLocaleString('ja-JP');
 
 /* ===== 状態 ===== */
-const LOOKS = { strata: ['地層', 'top'], dusk: ['夕暮れ', 'left'], contour: ['等高線', 'bottom'], sea: ['海辺', 'top'], snow: ['雪の夜', 'left'] };
+const LOOKS = { strata: ['地層', 'top'], dusk: ['夕暮れ', 'left'], contour: ['等高線', 'bottom'], sea: ['海辺', 'top'], snow: ['雪の夜', 'left'], mori: ['森', 'top'] };
 const COLORS = ['#A9502F', '#6F7F5C', '#C49045', '#5B4038', '#5C7F8A', '#9A6B7C'];
 const ENGINES = { duckduckgo: ['DuckDuckGo', 'https://duckduckgo.com/?q='], google: ['Google', 'https://www.google.com/search?q='], bing: ['Bing', 'https://www.bing.com/search?q='], yahoo: ['Yahoo! JAPAN', 'https://search.yahoo.co.jp/search?p='] };
 const JUMPS = { w: ['Wikipedia', 'https://ja.wikipedia.org/w/index.php?search='], yt: ['YouTube', 'https://www.youtube.com/results?search_query='], map: ['OpenStreetMap', 'https://www.openstreetmap.org/search?query='], tr: ['Google翻訳', 'https://translate.google.com/?sl=auto&tl=ja&op=translate&text='], d: ['コトバンク', 'https://kotobank.jp/search?q='] };
@@ -225,7 +225,7 @@ function renderHome() {
   const L = S.look, pos = body.dataset.tabs, tiles = `<div class="tiles">${S.tiles.map((t, i) => `<button class="tile" data-do="tile:${i}"><span class="k">${art(t[0])}</span>${esc(t[1])}</button>`).join('')}</div>`, w = fmt(week());
   const head = pos === 'bottom' ? `<div class="head">${L === 'contour' ? `<span class="brand">${logo}<span class="wm">Ground</span></span>` : '<span class="brand"></span>'}${SPACES.slice(0, 3).map(([k, n]) => `<button class="sp" data-do="space:${k}" aria-pressed="${k === S.space}">${n}</button>`).join('')}${ib('menu', 'メニュー', 'menu')}</div>` : '';
   const f = ph => `<div class="find">${field('q', ph)}</div>`, hr = new Date().getHours();
-  $('#home').innerHTML = head + (L === 'strata' || L === 'sea'
+  $('#home').innerHTML = head + (['strata', 'sea', 'mori'].includes(L)
     ? `${logo}<h1 class="wm">Ground</h1>${f('検索するか、アドレスを入力')}${tiles}<div class="foot"><button data-do="guard">今週、${w}件の追跡を止めました</button><button data-do="settings">利用状況の送信はオフ</button></div>`
     : L === 'dusk' || L === 'snow' ? `<h1 class="wm">Ground</h1><div class="date">${new Date().toLocaleDateString('ja-JP', { month: 'long', day: 'numeric' })} ${new Date().toLocaleDateString('ja-JP', { weekday: 'long' })}</div>${f('検索、タブ、履歴、操作を入力')}${tiles}<button class="note" data-do="guard"><span><b>${w}件</b><small>今週止めた追跡</small></span><em>詳しく見る</em></button>`
     : `<div class="in"><h1>${hr >= 18 || hr < 4 ? '今夜は、' : '今日は、'}<br>どこから始めますか。</h1>${f('検索するか、アドレスを入力')}${tiles}</div>`);
@@ -235,7 +235,7 @@ let drawn, homeKey;
 function render() {
   const t = cur(), pos = S.pos === 'auto' ? (S.lookAuto ? 'top' : LOOKS[S.look][1]) : S.pos; // 時刻で変えるときは、タブの場所まで動かさない
   body.dataset.look = S.look; body.dataset.tabs = pos; body.dataset.mode = t?.url ? 'page' : 'home'; body.classList.toggle('wide', S.wide);
-  if (drawn !== S.look) { drawn = S.look; Scenes.draw(S.look); $('#scene').classList.remove('enter'); void $('#scene').offsetWidth; $('#scene').classList.add('enter'); host?.call('overlay', { strata: '#F3EADC', dusk: '#26354D', contour: '#18211D', sea: '#D9E6E4', snow: '#1C2740' }[S.look], S.look === 'sea' ? '#17343B' : S.look === 'strata' ? '#2B1C16' : '#F1ECE0'); }
+  if (drawn !== S.look) { drawn = S.look; Scenes.draw(S.look); $('#scene').classList.remove('enter'); void $('#scene').offsetWidth; $('#scene').classList.add('enter'); host?.call('overlay', { strata: '#F3EADC', dusk: '#26354D', contour: '#18211D', sea: '#D9E6E4', snow: '#1C2740', mori: '#E4EADB' }[S.look], S.look === 'mori' ? '#20301F' : S.look === 'sea' ? '#17343B' : S.look === 'strata' ? '#2B1C16' : '#F1ECE0'); }
   const k = [S.look, pos, S.space, week(), JSON.stringify(S.tiles), S.todoHome && JSON.stringify([S.todos, S.days, day()]), t?.url ? 1 : t?.id].join(); if (k !== homeKey) { homeKey = k; renderHome(); }
   Season.set(S.season, S.look); renderTabs(); renderBar();
   if (live.find && live.find.id !== t?.id) findClose();
@@ -288,7 +288,7 @@ function restore(txt) {
   const same = new Set(S.notes.map(n => n.text + '\n' + n.url)), n = arr(b.notes).filter(x => typeof x?.text === 'string' && !same.has(x.text + '\n' + (web(x.url) ? x.url : ''))).map(x => ({ id: uid(), text: x.text.slice(0, 1e5), url: web(x.url) ? x.url : '', title: str(x.title, 300), t: num(x.t) })); S.notes.push(...n);
   const key = s => JSON.stringify(s.tabs.map(t => t.url)), had = new Set(S.sets.map(key)), s = arr(b.sets).map(x => ({ id: uid(), name: str(x?.name, 80) || '名前のない束', tabs: arr(x?.tabs).filter(t => web(t?.url)).slice(0, 200).map(t => ({ url: t.url, title: str(t.title, 300) })), t: num(x?.t) })).filter(x => x.tabs.length && !had.has(key(x))); S.sets.push(...s);
   Days.merge(S.days, b.days, uid); Daily.merge(S.daily, b.daily, uid);
-  const td = new Set(S.todos.map(x => x.s)); S.todos.push(...arr(b.todos).filter(x => typeof x?.s === 'string' && x.s.trim() && !td.has(x.s) && td.add(x.s)).slice(0, 2000).map(x => ({ id: uid(), s: x.s.slice(0, 200), done: x.done === true, t: num(x.t), ...(Due.ok(x.d) ? { d: x.d } : {}) })));
+  const td = new Set(S.todos.map(x => x.s)); S.todos.push(...arr(b.todos).filter(x => typeof x?.s === 'string' && x.s.trim() && !td.has(x.s) && td.add(x.s)).slice(0, 2000).map(x => ({ id: uid(), s: x.s.slice(0, 200), done: x.done === true, t: num(x.t), ...Due.keep(x) })));
   for (const j of arr(b.jumps).slice(0, 200)) if (typeof j?.k === 'string' && /^\S{1,12}$/.test(j.k) && web(j.url) && j.url.includes('%s') && !jumpOf(j.k)) S.jumps.push({ k: j.k, name: str(j.name, 30) || hostOf(j.url), url: j.url });
   if (arr(b.tiles).length === 6 && b.tiles.every(t => Array.isArray(t) && t.length === 3 && t.every(x => typeof x === 'string') && web(t[2]) && Object.hasOwn(ICONS, t[0]))) S.tiles = b.tiles.map(t => [t[0], t[1].slice(0, 12), t[2]]);
   if (typeof b.look === 'string' && Object.hasOwn(LOOKS, b.look)) S[S.lookAuto ? 'lookKept' : 'look'] = b.look; if (['auto', 'top', 'left', 'bottom'].includes(b.pos)) S.pos = b.pos;
@@ -666,7 +666,7 @@ async function act(cmd, el) {
     case 'markgo': go(a); break;
     case 'closed': histC = a !== 'no'; if (sheetNow === 'history') again(); else sheet('history'); break;
     case 'season': S.season = a || (S.season === 'off' ? 'auto' : 'off'); save(); render(); again(); if (!a) toast(S.season === 'off' ? '季節の景色をしまいました' : `季節の景色を出しました: ${Season.NAMES[Season.auto()]}`); break;
-    case 'todotick': { const x = S.todos.find(y => y.id === a); if (!x) break; x.done = !x.done; x.t = Date.now(); if (!sheetNow && x.done) toast(`済みにしました: ${x.s.slice(0, 24)}`); save(); render(); if (sheetNow === 'todo') again(); break; }
+    case 'todotick': { const x = S.todos.find(y => y.id === a); if (!x) break; const nx = Due.tick(x); if (nx) toast(nx); else if (!sheetNow && x.done) toast(`済みにしました: ${x.s.slice(0, 24)}`); save(); render(); if (sheetNow === 'todo') again(); break; }
     case 'tododel': S.todos = S.todos.filter(x => x.id !== a); save(); render(); again(); break;
     case 'todoclear': S.todos = S.todos.filter(x => !x.done); save(); render(); again(); break;
     case 'puzzle': await sheet('rest'); $('.pzw')?.scrollIntoView({ block: 'center' }); break;

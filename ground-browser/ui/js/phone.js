@@ -3,7 +3,7 @@
 {
 const $ = s => document.querySelector(s), body = document.body, main = $('#main'), esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), uid = () => crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2);
 const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } }, web = u => typeof u === 'string' && /^https?:\/\/[^\s/]/i.test(u);
-const LOOKS = { strata: ['地層', '#F3EADC'], dusk: ['夕暮れ', '#26354D'], contour: ['等高線', '#18211D'], sea: ['海辺', '#D9E6E4'], snow: ['雪の夜', '#1C2740'] };
+const LOOKS = { strata: ['地層', '#F3EADC'], dusk: ['夕暮れ', '#26354D'], contour: ['等高線', '#18211D'], sea: ['海辺', '#D9E6E4'], snow: ['雪の夜', '#1C2740'], mori: ['森', '#E4EADB'] };
 const ENGINES = { duckduckgo: ['DuckDuckGo', 'https://duckduckgo.com/?q='], google: ['Google', 'https://www.google.com/search?q='], bing: ['Bing', 'https://www.bing.com/search?q='], yahoo: ['Yahoo! JAPAN', 'https://search.yahoo.co.jp/search?p='] };
 const JUMPS = { w: ['Wikipedia', 'https://ja.wikipedia.org/w/index.php?search='], yt: ['YouTube', 'https://www.youtube.com/results?search_query='], map: ['OpenStreetMap', 'https://www.openstreetmap.org/search?query='], tr: ['Google翻訳', 'https://translate.google.com/?sl=auto&tl=ja&op=translate&text='], d: ['コトバンク', 'https://kotobank.jp/search?q='] };
 const TILES = [['mail', 'メール', 'https://mail.google.com/'], ['calendar', '予定表', 'https://calendar.google.com/'], ['pin', '地図', 'https://www.openstreetmap.org/'], ['doc', '資料', 'https://drive.google.com/'], ['cap', '学習', 'https://ja.wikipedia.org/'], ['book', '読みもの', 'https://www.aozora.gr.jp/']];
@@ -103,7 +103,7 @@ function restore(txt) {
   const nk = n => n.text + '\n' + (n.url || ''), same = new Set(S.notes.map(nk)), n = arr(b.notes).filter(x => typeof x?.text === 'string').map(x => ({ id: uid(), text: x.text.slice(0, 1e5), url: web(x.url) ? x.url : '', title: str(x.title, 300), t: num(x.t) })).filter(x => !same.has(nk(x)) && same.add(nk(x))); S.notes.push(...n);
   const sk = s => JSON.stringify(s.tabs.map(t => t.url)), had = new Set(S.sets.map(sk)), s = arr(b.sets).map(x => ({ id: uid(), name: str(x?.name, 80) || '名前のない束', tabs: arr(x?.tabs).filter(t => web(t?.url)).slice(0, 200).map(t => ({ url: t.url, title: str(t.title, 300) })), t: num(x?.t) })).filter(x => x.tabs.length && !had.has(sk(x))); S.sets.push(...s);
   const dy = Days.merge(S.days, b.days, uid), dn = Daily.merge(S.daily, b.daily, uid); let jn = 0; for (const j of arr(b.jumps).slice(0, 200)) if (typeof j?.k === 'string' && /^\S{1,12}$/.test(j.k) && web(j.url) && j.url.includes('%s') && !jumpOf(j.k)) { S.jumps.push({ k: j.k, name: str(j.name, 30) || hostOf(j.url), url: j.url }); jn++; }
-  const td = new Set(S.todos.map(x => x.s)), d = arr(b.todos).filter(x => typeof x?.s === 'string' && x.s.trim() && !td.has(x.s) && td.add(x.s)).slice(0, 2000).map(x => ({ id: uid(), s: x.s.slice(0, 200), done: x.done === true, t: num(x.t), ...(Due.ok(x.d) ? { d: x.d } : {}) })); S.todos.push(...d);
+  const td = new Set(S.todos.map(x => x.s)), d = arr(b.todos).filter(x => typeof x?.s === 'string' && x.s.trim() && !td.has(x.s) && td.add(x.s)).slice(0, 2000).map(x => ({ id: uid(), s: x.s.slice(0, 200), done: x.done === true, t: num(x.t), ...Due.keep(x) })); S.todos.push(...d);
   if (arr(b.tiles).length === 6 && b.tiles.every(t => Array.isArray(t) && t.length === 3 && t.every(x => typeof x === 'string') && web(t[2]))) S.tiles = b.tiles.map(t => [Object.hasOwn(ICONS, t[0]) ? t[0] : '', t[1].slice(0, 12), t[2]]);
   if (typeof b.look === 'string' && Object.hasOwn(LOOKS, b.look)) S.look = S.lookKept = b.look; byTime(); if (!S.focus.sites.length) S.focus.sites = sitesOf(arr(b.focusSites).filter(x => typeof x === 'string').join(' ')); save(); return [m.length, n.length, s.length, d.length, dy, jn, dn];
 }
@@ -162,7 +162,7 @@ async function act(cmd, el) {
     case 'notesay': { const n = S.notes.find(x => x.id === note); off(); if (Say.on) Say.stop(); else if (!Say.talk(n.text)) toast('この端末に、使える読み上げの声がありません'); break; }
     case 'ntab': Say.stop(); ntab = a; draw(true); break;
     case 'todo': page = 'notes'; ntab = 'todo'; note = null; draw(true); break;
-    case 'todotick': { const x = S.todos.find(y => y.id === a); if (!x) break; x.done = !x.done; x.t = Date.now(); save(); draw(); if (page === 'home') toast(`済みにしました: ${x.s.slice(0, 20)}`); break; }
+    case 'todotick': { const x = S.todos.find(y => y.id === a); if (!x) break; const nx = Due.tick(x); save(); draw(); if (nx) toast(nx); else if (page === 'home') toast(`済みにしました: ${x.s.slice(0, 20)}`); break; }
     case 'tododel': S.todos = S.todos.filter(x => x.id !== a); save(); draw(); toast('消しました'); break;
     case 'todoclear': S.todos = S.todos.filter(x => !x.done); save(); draw(); break;
     case 'todohome': S.todoHome = !S.todoHome; save(); draw(); break;

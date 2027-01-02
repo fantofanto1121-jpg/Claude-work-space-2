@@ -142,6 +142,35 @@ const Scenes = (() => {
     return svg(`<defs>${defs}</defs><rect x="-60" width="1560" height="900" fill="url(#nsky)"/>${stars}<circle cx="${MX}" cy="${MY}" r="230" fill="url(#nhalo)"/><circle class="sun" cx="${MX}" cy="${MY}" r="${tall ? 26 : 40}" fill="#F5E9CC"/>${layers.map((l, i) => `<g class="ly" style="--d:${i}">${l}</g>`).join('')}`);
   }
 
+  /* ---- 森 ---- 朝もやの杉木立 */
+  function mori() {
+    const r = rng(91), tall = !wide && innerWidth / innerHeight < .8, SX = tall ? 842 : 1118, DX = tall ? 790 : 1010, AT = tall ? 3 : 4;
+    // 枝の段が少しずつ垂れる杉
+    const cedar = (x, y, h) => { const n = 5 + (h > 90) * 2 + (h > 190) * 3, w = h * (.15 + r() * .035); let a = '', b = ''; for (let i = 1; i <= n; i++) { const t = i / n, q = w * (t ** .8) * (.84 + r() * .3), q2 = w * (t ** .8) * (.84 + r() * .3), yy = y - h + h * .94 * t, up = h * .94 / n; a += `L${(x + q).toFixed(1)} ${(yy + up * .16).toFixed(1)}Q${(x + q * .55).toFixed(1)} ${(yy - up * .04).toFixed(1)} ${(x + q * .34).toFixed(1)} ${(yy - up * .1).toFixed(1)}`; b = `L${(x - q2 * .34).toFixed(1)} ${(yy - up * .1).toFixed(1)}Q${(x - q2 * .55).toFixed(1)} ${(yy - up * .04).toFixed(1)} ${(x - q2).toFixed(1)} ${(yy + up * .16).toFixed(1)}` + b; } const s = (h * .018).toFixed(1); return `M${x.toFixed(1)} ${(y - h).toFixed(1)}${a}L${x + +s} ${y + 6}h${-2 * s}${b}Z`; };
+    const L = [
+      { c: '#CEDAC7', f: ridge([[0, 290], [140, 276], [300, 292], [450, 300], [600, 284], [720, 272]]), n: 64, h: [34, 50] }, { c: '#B0C4AC', f: ridge([[0, 314], [160, 318], [300, 326], [470, 322], [610, 312], [720, 304]]), n: 56, h: [48, 60] },
+      { c: '#84A387', f: ridge([[0, 346], [150, 352], [320, 366], [470, 360], [600, 348], [720, 340]].map(([x, y]) => [x, y - (tall ? 16 : 0)])), n: 42, h: [66, 76] }, { c: '#557D63', f: ridge([[0, 380], [140, 388], [300, 404], [460, 402], [600, 388], [720, 376]].map(([x, y]) => [x, y - (tall ? 50 : 0)])), n: 26, h: [96, 100] },
+      { c: '#2F5443', f: ridge([[0, 410], [160, 416], [320, 428], [500, 428], [620, 418], [720, 408]]), n: 12, h: [150, 130] }, { c: '#1A342A', f: ridge([[0, 436], [200, 432], [400, 440], [560, 438], [720, 432]]), n: 0, h: [0, 0] },
+    ];
+    // まんなかに開けた場所を残す。奥ほど木が多い
+    const mid = tall ? 720 : 900, open = [0, 0, 120, tall ? 130 : 250, tall ? 205 : 400];
+    const layers = L.map((l, i) => {
+      let d = ''; for (let k = 0; k < l.n; k++) { let x = -50 + (k + r() * .9) * 1540 / l.n; const off = Math.abs(x - mid); if (off < open[i]) continue; const edge = Math.min(1, (off - open[i]) / 200 + .62); d += cedar(x, l.f(x) + 5, (l.h[0] + r() * l.h[1]) * edge); }
+      if (tall && i === 4) for (const [x, h] of [[500, 210], [940, 236]]) d += cedar(x, l.f(x) + 5, h);
+      let grass = ''; if (i > 2) for (let k = 0; k < 210; k++) { const x = -40 + r() * 1520, y = l.f(x) + 2, h = 5 + r() * (i * 3.2); grass += `M${x.toFixed(1)} ${y.toFixed(1)}q${(r() * 3 - 1.5).toFixed(1)} ${(-h * .6).toFixed(1)} ${(r() * 8 - 4).toFixed(1)} ${(-h).toFixed(1)}`; }
+      const mist = i < 4 ? `<path d="${area(x => l.f(x) - 6)}" fill="url(#fm${i})"/>` : '';
+      // 鹿の親子。縦長の画面では、検索欄に隠れないよう1つ奥の丘に立つ
+      const deer = i === AT ? `<g fill="#1F3A2E"><g transform="translate(${DX} ${(l.f(DX) + 2).toFixed(1)}) scale(${tall ? .74 : 1})"><path d="M-27 -43C-20 -49 -4 -47 7 -48C13 -52 17 -62 20 -72C18 -74 14 -76 13 -79C17 -80 21 -79 23 -77C26 -81 30 -82 33 -79L41 -72C43 -70 41 -67 38 -68L31 -69C29 -60 27 -48 22 -40C20 -36 19 -33 18 -29L19 0H15L12 -26C4 -25 -8 -25 -16 -28L-19 -16L-17 0H-21L-24 -16L-25 -29C-30 -33 -31 -39 -27 -43Z"/><path d="M9 -28L8 0H4.500L4 -28ZM-13 -28L-10 -15L-12 0H-15.500L-15 -15L-20 -28Z" opacity=".8"/><path d="M-27 -43C-32 -43 -34 -39 -33 -35C-30 -36 -28 -38 -26 -40Z"/><path d="M25 -79C22 -87 23 -95 28 -102M24 -88C20 -90 18 -95 18 -100M25 -94C29 -95 32 -98 33 -102M28 -79C31 -85 36 -88 42 -90M33 -85C34 -91 37 -95 41 -98" fill="none" stroke="#1F3A2E" stroke-width="2" stroke-linecap="round"/></g><g transform="translate(${DX - (tall ? 56 : 74)} ${(l.f(DX - 74) + 2).toFixed(1)}) scale(${tall ? .45 : .6})"><path d="M-25 -42C-18 -48 -4 -46 6 -47C11 -50 14 -58 17 -67C14 -69 11 -72 11 -75C15 -75 19 -74 21 -72C24 -76 28 -76 31 -73L38 -67C39 -65 38 -62 35 -63L28 -64C27 -56 25 -46 21 -39L18 -29L19 0H15L12 -26C4 -25 -8 -25 -16 -28L-18 -16L-16 0H-20L-23 -16L-24 -29C-29 -33 -29 -38 -25 -42Z"/><path d="M9 -28L8 0H4.500L4 -28ZM-12 -28L-10 -15L-12 0H-15.500L-15 -15L-19 -28Z" opacity=".8"/></g></g>` : '';
+      return `<g class="ly" style="--d:${Math.min(4, i)}"><path d="${d}${area(l.f)}" fill="${l.c}"/>${grass ? `<path d="${grass}" fill="none" stroke="${l.c}" stroke-width="1.800" stroke-linecap="round"/>` : ''}${mist}${deer}</g>`;
+    }).join('');
+    // 木のあいだから差す光
+    let rays = ''; for (const [a, w, o] of [[-46, 5, .3], [-31, 9, .42], [-14, 6, .34], [4, 10, .4], [21, 6, .3]]) { const p = (q, l) => { const t = (q + 90 + 20) * Math.PI / 180; return `${(SX + Math.cos(t) * l).toFixed(0)} ${(420 + Math.sin(t) * l).toFixed(0)}`; }; rays += `<path d="M${p(a - w / 2, 62)}L${p(a + w / 2, 62)}L${p(a + w / 1.3, 720)}L${p(a - w / 1.3, 720)}Z" fill="url(#fray)" opacity="${o}"/>`; }
+    const bird = (x, y, s) => `M${x - 11 * s} ${y - 2 * s}q${6 * s} ${-6 * s} ${11 * s} ${3 * s}q${5 * s} ${-9 * s} ${11 * s} ${-5 * s}`;
+    const defs = grad('fsky', [[0, '#DDE6D8'], [.28, '#E8EDDC'], [.52, '#F3EBCF'], [.7, '#EFE6C6']]) + L.slice(0, 4).map((l, i) => grad('fm' + i, [[0, '#F3F2E0', 0], [.3, ['#F0F0DD', '#E3E9D3', '#C6D5BD', '#8FAE93'][i], [.75, .62, .5, .42][i]], [1, '#DCE5CF', .2]])).join('') + `<radialGradient id="fhalo"><stop offset="0" stop-color="#F9DFA4" stop-opacity=".9"/><stop offset=".4" stop-color="#F9E6BC" stop-opacity=".4"/><stop offset="1" stop-color="#F9E6BC" stop-opacity="0"/></radialGradient><radialGradient id="fray" gradientUnits="userSpaceOnUse" cx="${SX}" cy="420" r="640"><stop offset=".1" stop-color="#FFF3CF" stop-opacity=".9"/><stop offset=".62" stop-color="#FFF3CF" stop-opacity=".34"/><stop offset="1" stop-color="#FFF3CF" stop-opacity="0"/></radialGradient>`;
+    const cut = layers.indexOf('<g class="ly" style="--d:4">');
+    return svg(`<defs>${defs}</defs><rect x="-60" width="1560" height="900" fill="url(#fsky)"/><circle cx="${SX}" cy="${tall ? 560 : 420}" r="330" fill="url(#fhalo)"/><circle class="sun" cx="${SX}" cy="${tall ? 560 : 420}" r="${tall ? 34 : 46}" fill="#F0C37C"/><path d="${bird(390, 330, 1)}${bird(440, 352, .7)}${bird(tall ? 620 : 356, 366, .6)}" fill="none" stroke="#5B7560" stroke-opacity=".7" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/>${layers.slice(0, cut)}${tall ? '' : rays}${layers.slice(cut)}`);
+  }
+
   /* ---- 等高線 ---- */
   const topo = { cell: 8 };
   function height(x, y) { // 0..144, 0..9 の仮想地形（標高 m）
@@ -211,10 +240,10 @@ const Scenes = (() => {
 
   let look, raf;
   // パズルに使う、真四角に切り取った絵
-  const still = (k, [x, y, s]) => { wide = true; try { return { strata, dusk, sea, snow }[k]().replace(/^<svg [^>]*>/, `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="960" viewBox="${x} ${y} ${s} ${s}">${k === 'strata' ? '<rect x="-60" width="1560" height="900" fill="#F3E3C8"/>' : ''}`); } finally { wide = false; } };
+  const still = (k, [x, y, s]) => { wide = true; try { return { strata, dusk, sea, snow, mori }[k]().replace(/^<svg [^>]*>/, `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="960" viewBox="${x} ${y} ${s} ${s}">${k === 'strata' ? '<rect x="-60" width="1560" height="900" fill="#F3E3C8"/>' : ''}`); } finally { wide = false; } };
   function draw(next) {
     const el = document.getElementById('scene'); look = next;
-    if (look === 'contour') contours(el); else el.innerHTML = look === 'dusk' ? dusk() : look === 'sea' ? sea() : look === 'snow' ? snow() : strata();
+    if (look === 'contour') contours(el); else el.innerHTML = look === 'dusk' ? dusk() : look === 'sea' ? sea() : look === 'snow' ? snow() : look === 'mori' ? mori() : strata();
   }
   function init() {
     document.documentElement.style.setProperty('--grain', grain());
