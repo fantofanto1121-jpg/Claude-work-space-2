@@ -23,7 +23,7 @@ const Cal = (() => {
   }
   Daily.add('cal', ['こよみ', html], {
     cday: k => { day = k; }, cmon: n => { const [y, m] = ym.split('-').map(Number); ym = new Date(Date.UTC(y, m - 1 + +n, 1)).toISOString().slice(0, 7); }, cnow: () => { day = Daily.key(); ym = day.slice(0, 7); },
-    ctick: id => { const x = Daily.state().todos.find(t => t.id === id); if (!x) return; x.done = !x.done; x.t = Date.now(); Daily.save(); Daily.home(); }, copen: p => { Daily.open(p, day); return 1; },
+    ctick: id => { const x = Daily.state().todos.find(t => t.id === id); if (!x) return; const nx = Due.tick(x); if (nx) Daily.toast(nx); Daily.save(); Daily.home(); }, copen: p => { Daily.open(p, day); return 1; },
   }, { ctodo: () => { const s = document.getElementById('dl-ct').value.trim().slice(0, 200); if (!s) return; Daily.state().todos.unshift({ id: Daily.uid(), s, done: false, t: Date.now(), d: day }); Daily.save(); Daily.home(); Daily.draw(); } });
   return { holidays };
 })();
